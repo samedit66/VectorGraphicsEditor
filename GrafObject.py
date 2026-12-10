@@ -76,19 +76,22 @@ class Group(GrafObject):
     """
     Класс группы
     """
+    def __iter__(self):
+        return iter(self.gr_list)
+
     def __init__(self, list):
         super().__init__(self)
         self.gr_list = list
         self.is_group = True
         self.frame = copy.deepcopy(self.gr_list[0].frame)
-        self.frame.combine(self.gr_list)
+        self.frame.combine(self)
         self.coord_group()
 
     def coord_group(self):
         """
         определение координат группы
         """
-        for object in self.gr_list:
+        for object in self:
             object.relative_x1 = (object.frame.x1 - self.frame.x2) / (self.frame.x2 - self.frame.x1)
             object.relative_x2 = (object.frame.x2 - self.frame.x2) / (self.frame.x2 - self.frame.x1)
             object.relative_y1 = (object.frame.y1 - self.frame.y2) / (self.frame.y2 - self.frame.y1)
@@ -99,12 +102,12 @@ class Group(GrafObject):
         Отрисовка группы
         :param painter: средство рисования
         """
-        for object in self.gr_list:
+        for object in self:
             object.draw(painter)
 
     def move(self, x, y):
         self.frame.move(x, y)
-        for object in self.gr_list:
+        for object in self:
             object.move(x, y)
 
     def move_first_marker(self, x, y):
@@ -124,7 +127,7 @@ class Group(GrafObject):
         self.resize_object()
 
     def in_body(self, x, y):
-        for object in self.gr_list:
+        for object in self:
             if object.in_body(x, y):
                 return True
         return False
@@ -133,7 +136,7 @@ class Group(GrafObject):
         """
         Метод перераспределения координат фрейма фигуры
         """
-        for object in self.gr_list:
+        for object in self:
             object.frame.x1 = object.relative_x1 * (self.frame.x2 - self.frame.x1) + self.frame.x2
             object.frame.x2 = object.relative_x2 * (self.frame.x2 - self.frame.x1) + self.frame.x2
             object.frame.y1 = object.relative_y1 * (self.frame.y2 - self.frame.y1) + self.frame.y2

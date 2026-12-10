@@ -24,7 +24,7 @@ class EditorModel:
         :param x: координата х при нажатии мышки
         :param y: координата y при нажатии мышки
         """
-        for object in self.store.list:
+        for object in self.store:
             if object.in_body(x, y):
                 self.selection_store.list.append(object.create_selection())
                 object.select = True
@@ -55,7 +55,7 @@ class EditorModel:
         Очистка селекторов объектов
         """
         self.selection_store.list = []
-        for object in self.store.list:
+        for object in self.store:
             object.select = False
         self.scene.repaint()
 
@@ -120,7 +120,7 @@ class EditorModel:
         Метод группировки фигур
         """
         list_object = []
-        for object in self.store.list:
+        for object in self.store:
             if object.select:
                 list_object.append(object)
 
@@ -129,7 +129,7 @@ class EditorModel:
 
         list = []
         self.selection_store.clear_selection()
-        for object in self.store.list:
+        for object in self.store:
             if object not in list_object:
                 list.append(object)
 
@@ -144,13 +144,13 @@ class EditorModel:
         Метод разгруппировки фигур
         """
         obj = None
-        for object in self.store.list:
+        for object in self.store:
             if isinstance(object, Group) and object.select:
                 obj = object
         if obj != None:
             self.selection_store.clear_selection()
             self.repaint()
-            for object in obj.gr_list:
+            for object in obj:
                 self.store.list.append(object)
             self.store.list.remove(obj)
 
@@ -218,6 +218,9 @@ class Store:
     Класс хранилище объектов
     """
 
+    def __iter__(self):
+        return iter(self.list)
+
     def __init__(self):
         self.list = []
 
@@ -240,6 +243,9 @@ class SelectionStore:
     Класс хранилища селекторов объектов
     """
 
+    def __iter__(self):
+        return iter(self.list)
+
     def __init__(self):
         self.list = []
 
@@ -256,7 +262,7 @@ class SelectionStore:
         :param y: координата y при нажатии мышки
         """
         self.grabbed = False
-        for select in self.list:
+        for select in self:
             if select.try_grab(x, y):
                 self.grabbed = True
         return self.grabbed
@@ -268,7 +274,7 @@ class SelectionStore:
         :param y: координата y при нажатии мышки
         """
         self.drag_state = False
-        for select in self.list:
+        for select in self:
             select.try_drag_to(x, y)
             self.drag_state = True
         self.list[0].set_point(x, y)
@@ -289,7 +295,7 @@ class Scene:
         Метод перерисовки граф примитивов
         """
         self.painter.clear()
-        for object in self.store.list:
+        for object in self.store:
             object.draw(self.painter)
-        for select in self.selection_store.list:
+        for select in self.selection_store:
             select.draw(self.painter)

@@ -7,13 +7,16 @@ class Properties:
         self.prop_group = PropGroup()
 
     def apply_props(self, painter):
-        for prop in self.prop_group.list_prop:
+        for prop in self.prop_group:
             prop.apply_props(painter)
 
 class PropGroup:
     """
     Абстрактный класс свойств
     """
+    def __iter__(self):
+        return iter(self.list_prop)
+
     def __init__(self):
         self.list_prop = []
 
