@@ -197,8 +197,8 @@ class ObjectFactory:
         """
         frame = Frame(x, y, x, y)
         prop = Properties()
-        prop.prop_group.list_prop.append(self.pen_props)
-        prop.prop_group.list_prop.append(self.brush_prop)
+        prop.add(self.pen_props)
+        prop.add(self.brush_prop)
 
         if self.object_type == "rect":
             rect = Rectangle(frame, prop)

@@ -1,34 +1,36 @@
+from abc import ABC, abstractmethod
+
 
 class Properties:
-    """
-    Класс свойств
-    """
+    """Контейнер свойств оформления фигуры."""
+
     def __init__(self):
-        self.prop_group = PropGroup()
+        self._props = []
+
+    def __iter__(self):
+        return iter(self._props)
+
+    def add(self, prop):
+        self._props.append(prop)
 
     def apply_props(self, painter):
-        for prop in self.prop_group:
+        for prop in self:
             prop.apply_props(painter)
 
-class PropGroup:
-    """
-    Абстрактный класс свойств
-    """
-    def __iter__(self):
-        return iter(self.list_prop)
 
-    def __init__(self):
-        self.list_prop = []
+class Property(ABC):
+    """Отдельное свойство оформления."""
 
+    @abstractmethod
     def apply_props(self, painter):
         pass
 
-class PenProps(PropGroup):
+
+class PenProps(Property):
     """
     Класс свойств ручки
     """
     def __init__(self, pen_color, pen_width):
-        super().__init__()
         self.pen_color = pen_color
         self.pen_width = pen_width
 
@@ -41,12 +43,11 @@ class PenProps(PropGroup):
         painter.pen_width = self.pen_width
 
 
-class BrushProps(PropGroup):
+class BrushProps(Property):
     """
     Класс свойств кисти
     """
     def __init__(self, brush_prop):
-        super().__init__()
         self.brush_prop = brush_prop
 
     def apply_props(self, painter):
