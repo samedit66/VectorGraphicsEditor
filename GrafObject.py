@@ -1,10 +1,11 @@
+from abc import ABC, abstractmethod
 import copy
 
-class GrafObject:
+class GrafObject(ABC):
     """
     Абстрактный класс графических примитивов
     """
-    def __init__(self, frame = None):
+    def __init__(self, frame):
         self.frame = frame
         self.is_group = False
         self.select = False
@@ -13,21 +14,27 @@ class GrafObject:
         self.relative_y1 = 0
         self.relative_y2 = 0
 
+    @abstractmethod
     def in_body(self, x1, y1):
         pass
 
+    @abstractmethod
     def move(self, x, y):
         pass
 
+    @abstractmethod
     def move_first_marker(self, x, y):
         pass
 
+    @abstractmethod
     def move_second_marker(self, x, y):
         pass
 
+    @abstractmethod
     def move_third_marker(self, x, y):
         pass
 
+    @abstractmethod
     def move_fourth_marker(self, x, y):
         pass
 
@@ -62,11 +69,11 @@ class Group(GrafObject):
         return iter(self.gr_list)
 
     def __init__(self, list):
-        super().__init__(self)
+        frame = copy.deepcopy(list[0].frame)
+        frame.combine(list)
+        super().__init__(frame)
         self.gr_list = list
         self.is_group = True
-        self.frame = copy.deepcopy(self.gr_list[0].frame)
-        self.frame.combine(self)
         self.coord_group()
 
     def coord_group(self):

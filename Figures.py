@@ -3,12 +3,11 @@ import math
 
 
 class Line(GrafObject.Figure):
+    # TODO: определить контракт маркеров линии: нужны два конца,
+    # но сейчас наследуются четыре метода перемещения маркеров.
     """
     Класс фигуры - Линия
     """
-
-    def __init__(self, frame, props):
-        super().__init__(frame, props)
 
     def in_body(self, x, y):
         """
@@ -35,9 +34,6 @@ class Rectangle(GrafObject.Figure):
     Класс фигуры - Прямоугольник
     """
 
-    def __init__(self, frame, props):
-        super().__init__(frame, props)
-
     def in_body(self, x, y):
         """
         Определение попадания точки в прямоугольник
@@ -61,9 +57,6 @@ class Ellipse(GrafObject.Figure):
     """
     Класс фигуры - Эллипс
     """
-
-    def __init__(self, frame, props):
-        super().__init__(frame, props)
 
     def in_body(self, x, y):
         """
