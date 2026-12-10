@@ -1,4 +1,3 @@
-from Selection import FramedObjSelection
 import copy
 
 class GrafObject:
@@ -18,9 +17,6 @@ class GrafObject:
         pass
 
     def draw(self, painter):
-        pass
-
-    def create_selection(self):
         pass
 
     def move(self, x, y):
@@ -143,6 +139,3 @@ class Group(GrafObject):
             object.frame.y2 = object.relative_y2 * (self.frame.y2 - self.frame.y1) + self.frame.y2
             if object.is_group:
                 object.resize_object()
-
-    def create_selection(self):
-        return FramedObjSelection(self)

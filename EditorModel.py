@@ -11,7 +11,8 @@ class EditorModel:
     Класс модель редактора
     """
 
-    def __init__(self):
+    def __init__(self, selection_factory):
+        self.selection_factory = selection_factory
         self.painter = Painter()
         self.store = Store()
         self.selection_store = SelectionStore()
@@ -26,7 +27,7 @@ class EditorModel:
         """
         for object in self.store:
             if object.in_body(x, y):
-                self.selection_store.list.append(object.create_selection())
+                self.selection_store.list.append(self.selection_factory.create(object))
                 object.select = True
                 self.scene.repaint()
                 return True
@@ -74,7 +75,7 @@ class EditorModel:
         :return:
         """
         self.object_factory.create_object(x, y)
-        self.selection_store.list.append(self.store.list[len(self.store.list) - 1].create_selection())
+        self.selection_store.list.append(self.selection_factory.create(self.store.list[len(self.store.list) - 1]))
         self.scene.repaint()
 
     def set_pen_props(self, pen_color, pen_width):
@@ -135,7 +136,7 @@ class EditorModel:
 
         self.store.list.clear()
         self.store.list = list
-        self.selection_store.list.append(group.create_selection())
+        self.selection_store.list.append(self.selection_factory.create(group))
 
         self.scene.repaint()
 

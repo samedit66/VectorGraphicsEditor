@@ -9,6 +9,7 @@ from PyQt5.QtWidgets import (
 )
 from EditorController import EditorController
 from EditorModel import EditorModel
+from Selection import SelectionFactory
 
 class GraphicsScene(QGraphicsScene):
     clicked = pyqtSignal(QPointF)
@@ -86,7 +87,7 @@ class View(QMainWindow):
         self.x2 = 500
         self.y2 = 500
         #Инициализация контроллера
-        self.controller = EditorController(EditorModel(), self.x1, self.y1, self.x2, self.y2, self.scene)
+        self.controller = EditorController(EditorModel(SelectionFactory()), self.x1, self.y1, self.x2, self.y2, self.scene)
 
         # Подключаем методы по нажатию на action
         self.scene.clicked.connect(self.point1)

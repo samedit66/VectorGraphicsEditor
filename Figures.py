@@ -1,5 +1,4 @@
 import GrafObject
-from Selection import FramedObjSelection, LineSelection
 import math
 
 
@@ -37,12 +36,6 @@ class Line(GrafObject.Figure):
         else:
             return False
 
-    def create_selection(self):
-        """
-        Создание селектора линии
-        """
-        return LineSelection(self)
-
 
 class Rectangle(GrafObject.Figure):
     """
@@ -58,12 +51,6 @@ class Rectangle(GrafObject.Figure):
         :param painter: средство рисования
         """
         painter.rect(self.frame.x1, self.frame.y1, self.frame.x2, self.frame.y2)
-
-    def create_selection(self):
-        """
-        Создание селектора прямоугольника
-        """
-        return FramedObjSelection(self)
 
     def in_body(self, x, y):
         """
@@ -98,12 +85,6 @@ class Ellipse(GrafObject.Figure):
         :param painter: средство рисования
         """
         painter.ellipse(self.frame.x1, self.frame.y1, self.frame.x2, self.frame.y2)
-
-    def create_selection(self):
-        """
-        Создание селектора для эллипса
-        """
-        return FramedObjSelection(self)
 
     def in_body(self, x, y):
         """
