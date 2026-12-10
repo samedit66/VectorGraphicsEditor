@@ -6,11 +6,9 @@ class GrafObject:
     Абстрактный класс графических примитивов
     """
     def __init__(self, frame = None):
-        self.list = []
         self.frame = frame
         self.is_group = False
         self.select = False
-        self.gr_state = False
         self.relative_x1 = 0
         self.relative_x2 = 0
         self.relative_y1 = 0

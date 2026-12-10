@@ -1,12 +1,9 @@
 from PyQt5 import QtGui
-from PyQt5.QtGui import *
 from Frame import Frame
-from GrafObject import GrafObject, Group
+from GrafObject import Group
 from Painter import Painter
 from Figures import Line, Rectangle, Ellipse
 from Properties import Properties, PenProps, BrushProps
-from Painter import Painter
-import copy
 
 
 class EditorModel:
@@ -20,10 +17,6 @@ class EditorModel:
         self.selection_store = SelectionStore()
         self.object_factory = ObjectFactory(self.store)
         self.scene = Scene(self.store, self.painter, self.selection_store)
-        self.object_state = False
-        self.move_state = False
-        self.curr_object = None
-        self.last_object = False
 
     def try_select(self, x, y):
         """
@@ -31,7 +24,6 @@ class EditorModel:
         :param x: координата х при нажатии мышки
         :param y: координата y при нажатии мышки
         """
-        self.object_state = False
         for object in self.store.list:
             if object.in_body(x, y):
                 self.selection_store.list.append(object.create_selection())
@@ -63,7 +55,6 @@ class EditorModel:
         Очистка селекторов объектов
         """
         self.selection_store.list = []
-        self.curr_object = None
         for object in self.store.list:
             object.select = False
         self.scene.repaint()
@@ -131,7 +122,6 @@ class EditorModel:
         list_object = []
         for object in self.store.list:
             if object.select:
-                object.gr_state = True
                 list_object.append(object)
 
         group = Group(list_object)

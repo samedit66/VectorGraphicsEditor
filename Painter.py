@@ -1,5 +1,5 @@
-from PyQt5.QtGui import QBrush, QPainterPath, QPainter, QColor, QPen
-from PyQt5 import QtGui, Qt
+from PyQt5.QtGui import QPen
+from PyQt5 import QtGui
 
 class Painter:
     """
@@ -13,10 +13,6 @@ class Painter:
 
     def set_port(self, x0, y0, w, h, painter):
         self.painter = painter
-        self.x0 = x0
-        self.y0 = y0
-        self.w = w
-        self.h = h
 
     def line(self, x1, y1, x2, y2):
         pen = QPen(self.pen_color, self.pen_width)

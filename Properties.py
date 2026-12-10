@@ -1,4 +1,3 @@
-from PyQt5 import QtGui
 
 class Properties:
     """

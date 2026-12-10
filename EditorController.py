@@ -101,7 +101,6 @@ class State:
         self.model = model
         self.active_state = active_state
         self.ctrl_state = False
-        self.group_state = False
 
     def mouse_clicked(self, x, y):
         pass
@@ -119,7 +118,7 @@ class State:
         self.ctrl_state = False
 
     def ungroup_state(self):
-        self.group_state = True
+        pass
 
 class ObjectCreateState(State):
     """
@@ -173,7 +172,6 @@ class DragState(State):
 
     def mouse_move(self, x, y):
         self.model.try_drag_to(x, y)
-        self.model.move_state = True
 
 
 class SingleSelState(State):

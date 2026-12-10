@@ -1,9 +1,12 @@
 from pathlib import Path
 
-from PyQt5.QtCore import *
-from PyQt5 import QtGui, QtCore
-from PyQt5.QtGui import *
-from PyQt5.QtWidgets import *
+from PyQt5.QtCore import Qt, QPointF, QSize, pyqtSignal
+from PyQt5 import QtCore
+from PyQt5.QtGui import QIcon
+from PyQt5.QtWidgets import (
+    QAction, QColorDialog, QGraphicsScene, QGraphicsView, QLabel,
+    QMainWindow, QSpinBox, QToolBar, QVBoxLayout, QWidget,
+)
 from EditorController import EditorController
 from EditorModel import EditorModel
 
@@ -37,14 +40,13 @@ class GraphicsScene(QGraphicsScene):
         self.move.emit(sp)
         super().mouseMoveEvent(event)
 
-    def KeyPressEvent(self, event):
+    def keyPressEvent(self, event):
         """
         Событие нажатия клавиши
         """
-        ctrl = False
-        if event.modifiers() and Qt.ControlModifier :
-            ctrl = True
+        ctrl = bool(event.modifiers() & Qt.ControlModifier)
         self.keypresssignal.emit(ctrl)
+        super().keyPressEvent(event)
 
 
 class View(QMainWindow):
@@ -54,7 +56,6 @@ class View(QMainWindow):
     def __init__(self):
         super().__init__()
 
-        self.state = ""
         # Определение размеров и title окна GraphObject
         self.resize(520, 550)
         self.setWindowTitle('GraphicsEditor')
@@ -79,7 +80,6 @@ class View(QMainWindow):
 
         # Подключаем основу и контур
         self.pen_color = Qt.black
-        self.brush_color = Qt.black
         self.value_width = 1
         self.x1 = -250
         self.y1 = -250
@@ -112,7 +112,7 @@ class View(QMainWindow):
         # Тул бар
         self.figure_toolbar = QToolBar("figure")
         self.figure_toolbar.setIconSize(QSize(14, 14))
-        self.basicToolBar = self.addToolBar(self.figure_toolbar)
+        self.addToolBar(self.figure_toolbar)
         # кнопка line
         self.line_action = QAction(QIcon(str(icons / "line.png")), 'line', self)
         self.line_action.setStatusTip("line")

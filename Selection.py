@@ -4,16 +4,12 @@ class Selection:
     """
 
     def __init__(self, graf):
-        self.grabbed = True
         self.graf = graf
 
     def draw(self, painter):
         pass
 
     def try_grab_marker(self, x, y):
-        pass
-
-    def try_release(self):
         pass
 
     def try_drag_to(self, x, y):
@@ -90,7 +86,6 @@ class FramedObjSelection(Selection):
         """
         dx = x - self.grab_x
         dy = y - self.grab_y
-        self.graf.drag_state = True
 
         if self.drag == 0:
             self.graf.move(dx, dy)
@@ -138,7 +133,6 @@ class LineSelection(FramedObjSelection):
         """
         dx = x - self.grab_x
         dy = y - self.grab_y
-        self.graf.drag_state = True
         if self.drag == 0:
             self.graf.move(dx, dy)
         elif self.drag == 1:
