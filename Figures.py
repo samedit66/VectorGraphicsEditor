@@ -10,13 +10,6 @@ class Line(GrafObject.Figure):
     def __init__(self, frame, props):
         super().__init__(frame, props)
 
-    def draw_geometry(self, painter):
-        """
-        Отрисовка линии
-        :param painter: средство рисования
-        """
-        painter.line(self.frame.x1, self.frame.y1, self.frame.x2, self.frame.y2)
-
     def in_body(self, x, y):
         """
         Определение попадания точки на линию
@@ -45,13 +38,6 @@ class Rectangle(GrafObject.Figure):
     def __init__(self, frame, props):
         super().__init__(frame, props)
 
-    def draw_geometry(self, painter):
-        """
-        Отрисовка прямоугольника
-        :param painter: средство рисования
-        """
-        painter.rect(self.frame.x1, self.frame.y1, self.frame.x2, self.frame.y2)
-
     def in_body(self, x, y):
         """
         Определение попадания точки в прямоугольник
@@ -78,13 +64,6 @@ class Ellipse(GrafObject.Figure):
 
     def __init__(self, frame, props):
         super().__init__(frame, props)
-
-    def draw_geometry(self, painter):
-        """
-        Отрисовка эллипса
-        :param painter: средство рисования
-        """
-        painter.ellipse(self.frame.x1, self.frame.y1, self.frame.x2, self.frame.y2)
 
     def in_body(self, x, y):
         """

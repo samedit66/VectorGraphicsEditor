@@ -2,6 +2,7 @@ from PyQt5 import QtGui
 from Frame import Frame
 from GrafObject import Group
 from Painter import Painter
+from FigureRenderer import FigureRenderer
 from Figures import Line, Rectangle, Ellipse
 from Properties import Properties, PenProps, BrushProps
 
@@ -17,7 +18,7 @@ class EditorModel:
         self.store = Store()
         self.selection_store = SelectionStore()
         self.object_factory = ObjectFactory(self.store)
-        self.scene = Scene(self.store, self.painter, self.selection_store)
+        self.scene = Scene(self.store, self.painter, self.selection_store, FigureRenderer(self.painter))
 
     def try_select(self, x, y):
         """
@@ -286,10 +287,11 @@ class Scene:
     Класс сцены
     """
 
-    def __init__(self, store, painter, selection_store):
+    def __init__(self, store, painter, selection_store, figure_renderer):
         self.store = store
         self.painter = painter
         self.selection_store = selection_store
+        self.figure_renderer = figure_renderer
 
     def repaint(self):
         """
@@ -297,6 +299,6 @@ class Scene:
         """
         self.painter.clear()
         for object in self.store:
-            object.draw(self.painter)
+            self.figure_renderer.draw(object)
         for select in self.selection_store:
             select.draw(self.painter)

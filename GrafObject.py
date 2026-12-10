@@ -16,9 +16,6 @@ class GrafObject:
     def in_body(self, x1, y1):
         pass
 
-    def draw(self, painter):
-        pass
-
     def move(self, x, y):
         pass
 
@@ -42,14 +39,6 @@ class Figure(GrafObject):
         super().__init__(frame)
         self.prop = props
 
-    def draw(self, painter):
-        """
-        Метод отрисовки фигур
-        :param painter: средство рисования
-        """
-        self.prop.apply_props(painter)
-        self.draw_geometry(painter)
-
     def move(self, x, y):
         self.frame.move(x, y)
 
@@ -64,9 +53,6 @@ class Figure(GrafObject):
 
     def move_fourth_marker(self, x, y):
         self.frame.move_fourth_marker(x, y)
-
-    def draw_geometry(self, painter):
-        pass
 
 class Group(GrafObject):
     """
@@ -92,14 +78,6 @@ class Group(GrafObject):
             object.relative_x2 = (object.frame.x2 - self.frame.x2) / (self.frame.x2 - self.frame.x1)
             object.relative_y1 = (object.frame.y1 - self.frame.y2) / (self.frame.y2 - self.frame.y1)
             object.relative_y2 = (object.frame.y2 - self.frame.y2) / (self.frame.y2 - self.frame.y1)
-
-    def draw(self, painter):
-        """
-        Отрисовка группы
-        :param painter: средство рисования
-        """
-        for object in self:
-            object.draw(painter)
 
     def move(self, x, y):
         self.frame.move(x, y)
