@@ -1,5 +1,6 @@
 from abc import ABC, abstractmethod
 import copy
+from Frame import Frame
 
 class GrafObject(ABC):
     """
@@ -7,12 +8,12 @@ class GrafObject(ABC):
     """
     def __init__(self, frame):
         self.frame = frame
-        self.is_group = False
         self.select = False
-        self.relative_x1 = 0
-        self.relative_x2 = 0
-        self.relative_y1 = 0
-        self.relative_y2 = 0
+
+    @abstractmethod
+    def set_frame(self, frame):
+        """Устанавливает границы и обновляет содержимое объекта."""
+        pass
 
     @abstractmethod
     def in_body(self, x1, y1):
@@ -46,6 +47,9 @@ class Figure(GrafObject):
         super().__init__(frame)
         self.prop = props
 
+    def set_frame(self, frame):
+        self.frame = copy.deepcopy(frame)
+
     def move(self, x, y):
         self.frame.move(x, y)
 
@@ -62,65 +66,64 @@ class Figure(GrafObject):
         self.frame.move_fourth_marker(x, y)
 
 class Group(GrafObject):
-    """
-    Класс группы
-    """
+    """Группа, владеющая пропорциями размещения своих участников."""
+
     def __iter__(self):
-        return iter(self.gr_list)
+        return (obj for obj, relative in self._members)
 
-    def __init__(self, list):
-        frame = copy.deepcopy(list[0].frame)
-        frame.combine(list)
+    def __init__(self, objects):
+        objects = tuple(objects)
+        if not objects:
+            raise ValueError("Группа должна содержать хотя бы один объект")
+        frame = copy.deepcopy(objects[0].frame)
+        frame.combine(objects)
         super().__init__(frame)
-        self.gr_list = list
-        self.is_group = True
-        self.coord_group()
+        width = frame.x2 - frame.x1
+        height = frame.y2 - frame.y1
+        # Пропорции сохраняются при сжатии до нуля и последующем растягивании.
+        self._members = tuple((obj, Frame(
+            (obj.frame.x1 - frame.x1) / width if width else 0,
+            (obj.frame.y1 - frame.y1) / height if height else 0,
+            (obj.frame.x2 - frame.x1) / width if width else 0,
+            (obj.frame.y2 - frame.y1) / height if height else 0,
+        )) for obj in objects)
 
-    def coord_group(self):
-        """
-        определение координат группы
-        """
-        for object in self:
-            object.relative_x1 = (object.frame.x1 - self.frame.x2) / (self.frame.x2 - self.frame.x1)
-            object.relative_x2 = (object.frame.x2 - self.frame.x2) / (self.frame.x2 - self.frame.x1)
-            object.relative_y1 = (object.frame.y1 - self.frame.y2) / (self.frame.y2 - self.frame.y1)
-            object.relative_y2 = (object.frame.y2 - self.frame.y2) / (self.frame.y2 - self.frame.y1)
+    def set_frame(self, frame):
+        self.frame = copy.deepcopy(frame)
+        width = self.frame.x2 - self.frame.x1
+        height = self.frame.y2 - self.frame.y1
+        for obj, relative in self._members:
+            obj.set_frame(Frame(
+                self.frame.x1 + relative.x1 * width,
+                self.frame.y1 + relative.y1 * height,
+                self.frame.x1 + relative.x2 * width,
+                self.frame.y1 + relative.y2 * height,
+            ))
 
     def move(self, x, y):
-        self.frame.move(x, y)
-        for object in self:
-            object.move(x, y)
+        frame = copy.deepcopy(self.frame)
+        frame.move(x, y)
+        self.set_frame(frame)
 
     def move_first_marker(self, x, y):
-        self.frame.move_first_marker(x, y)
-        self.resize_object()
+        frame = copy.deepcopy(self.frame)
+        frame.move_first_marker(x, y)
+        self.set_frame(frame)
 
     def move_second_marker(self, x, y):
-        self.frame.move_second_marker(x, y)
-        self.resize_object()
+        frame = copy.deepcopy(self.frame)
+        frame.move_second_marker(x, y)
+        self.set_frame(frame)
 
     def move_third_marker(self, x, y):
-        self.frame.move_third_marker(x, y)
-        self.resize_object()
+        frame = copy.deepcopy(self.frame)
+        frame.move_third_marker(x, y)
+        self.set_frame(frame)
 
     def move_fourth_marker(self, x, y):
-        self.frame.move_fourth_marker(x, y)
-        self.resize_object()
+        frame = copy.deepcopy(self.frame)
+        frame.move_fourth_marker(x, y)
+        self.set_frame(frame)
 
     def in_body(self, x, y):
-        for object in self:
-            if object.in_body(x, y):
-                return True
-        return False
-
-    def resize_object(self):
-        """
-        Метод перераспределения координат фрейма фигуры
-        """
-        for object in self:
-            object.frame.x1 = object.relative_x1 * (self.frame.x2 - self.frame.x1) + self.frame.x2
-            object.frame.x2 = object.relative_x2 * (self.frame.x2 - self.frame.x1) + self.frame.x2
-            object.frame.y1 = object.relative_y1 * (self.frame.y2 - self.frame.y1) + self.frame.y2
-            object.frame.y2 = object.relative_y2 * (self.frame.y2 - self.frame.y1) + self.frame.y2
-            if object.is_group:
-                object.resize_object()
+        return any(obj.in_body(x, y) for obj in self)

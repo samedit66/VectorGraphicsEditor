@@ -124,6 +124,9 @@ class EditorModel:
             if object.select:
                 list_object.append(object)
 
+        if not list_object:
+            return
+
         group = Group(list_object)
         self.store.list.append(group)
 
