@@ -63,7 +63,7 @@ class EditorModel:
         :return:
         """
         self.object_factory.create_object(x, y)
-        self.selection_store.add(self.selection_factory.create(self.store.list[len(self.store.list) - 1]))
+        self.selection_store.add(self.selection_factory.create(self.store.last()))
         self.scene.repaint()
 
     def set_pen_props(self, pen_color, pen_width):
@@ -114,16 +114,10 @@ class EditorModel:
             return
 
         group = Group(list_object)
-        self.store.list.append(group)
-
-        list = []
         self.selection_store.clear_selection()
-        for object in self.store:
-            if not any(object is selected for selected in list_object):
-                list.append(object)
-
-        self.store.list.clear()
-        self.store.list = list
+        for object in list_object:
+            self.store.remove(object)
+        self.store.add(group)
         self.selection_store.add(self.selection_factory.create(group))
 
         self.scene.repaint()
@@ -139,8 +133,8 @@ class EditorModel:
         if obj is not None:
             self.selection_store.clear_selection()
             for object in obj:
-                self.store.list.append(object)
-            self.store.list.remove(obj)
+                self.store.add(object)
+            self.store.remove(obj)
             self.repaint()
 
 
@@ -208,23 +202,31 @@ class Store:
     """
 
     def __iter__(self):
-        return iter(self.list)
+        return iter(self._objects)
 
     def __init__(self):
-        self.list = []
+        self._objects = []
 
     def add(self, object):
         """
         Метод добавления объекта в хранилище
         :param object: объект-фигура
         """
-        self.list.append(object)
+        self._objects.append(object)
+
+    def remove(self, object):
+        """Удаляет объект из хранилища; для отсутствующего объекта — ValueError."""
+        self._objects.remove(object)
+
+    def last(self):
+        """Возвращает последний объект; для пустого хранилища — IndexError."""
+        return self._objects[-1]
 
     def clear(self):
         """
         Очистка хранилища
         """
-        self.list = []
+        self._objects = []
 
 
 class SelectionStore:
