@@ -8,7 +8,6 @@ class GrafObject(ABC):
     """
     def __init__(self, frame):
         self.frame = frame
-        self.select = False
 
     @abstractmethod
     def set_frame(self, frame):

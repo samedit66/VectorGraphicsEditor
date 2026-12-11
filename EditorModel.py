@@ -27,8 +27,7 @@ class EditorModel:
         """
         for object in self.store:
             if object.in_body(x, y):
-                self.selection_store.list.append(self.selection_factory.create(object))
-                object.select = True
+                self.selection_store.add(self.selection_factory.create(object))
                 self.scene.repaint()
                 return True
         return False
@@ -55,9 +54,7 @@ class EditorModel:
         """
         Очистка селекторов объектов
         """
-        self.selection_store.list = []
-        for object in self.store:
-            object.select = False
+        self.selection_store.clear_selection()
         self.scene.repaint()
 
     def set_port(self, scene):
@@ -74,7 +71,7 @@ class EditorModel:
         :return:
         """
         self.object_factory.create_object(x, y)
-        self.selection_store.list.append(self.selection_factory.create(self.store.list[len(self.store.list) - 1]))
+        self.selection_store.add(self.selection_factory.create(self.store.list[len(self.store.list) - 1]))
         self.scene.repaint()
 
     def set_pen_props(self, pen_color, pen_width):
@@ -106,7 +103,7 @@ class EditorModel:
         :return:
         """
         self.store.clear()
-        self.selection_store.list = []
+        self.selection_store.clear_selection()
         self.scene.repaint()
 
     def repaint(self):
@@ -119,10 +116,7 @@ class EditorModel:
         """
         Метод группировки фигур
         """
-        list_object = []
-        for object in self.store:
-            if object.select:
-                list_object.append(object)
+        list_object = self.selection_store.selected_objects()
 
         if not list_object:
             return
@@ -133,12 +127,12 @@ class EditorModel:
         list = []
         self.selection_store.clear_selection()
         for object in self.store:
-            if object not in list_object:
+            if not any(object is selected for selected in list_object):
                 list.append(object)
 
         self.store.list.clear()
         self.store.list = list
-        self.selection_store.list.append(self.selection_factory.create(group))
+        self.selection_store.add(self.selection_factory.create(group))
 
         self.scene.repaint()
 
@@ -147,15 +141,15 @@ class EditorModel:
         Метод разгруппировки фигур
         """
         obj = None
-        for object in self.store:
-            if isinstance(object, Group) and object.select:
+        for object in self.selection_store.selected_objects():
+            if isinstance(object, Group):
                 obj = object
-        if obj != None:
+        if obj is not None:
             self.selection_store.clear_selection()
-            self.repaint()
             for object in obj:
                 self.store.list.append(object)
             self.store.list.remove(obj)
+            self.repaint()
 
 
 class ObjectFactory:
@@ -251,6 +245,13 @@ class SelectionStore:
 
     def __init__(self):
         self.list = []
+
+    def selected_objects(self):
+        return tuple(selection.graf for selection in self)
+
+    def add(self, selection):
+        if not any(existing.graf is selection.graf for existing in self):
+            self.list.append(selection)
 
     def clear_selection(self):
         """
