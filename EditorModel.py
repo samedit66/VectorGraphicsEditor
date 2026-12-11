@@ -1,7 +1,5 @@
 from Frame import Frame
 from GrafObject import Group
-from Painter import Painter
-from FigureRenderer import FigureRenderer
 from Figures import Line, Rectangle, Ellipse
 from Properties import Properties
 
@@ -11,13 +9,13 @@ class EditorModel:
     Класс модель редактора
     """
 
-    def __init__(self, selection_factory):
+    def __init__(self, selection_factory, painter):
         self.selection_factory = selection_factory
-        self.painter = Painter()
+        self.painter = painter
         self.store = Store()
         self.selection_store = SelectionStore()
         self.object_factory = ObjectFactory(self.store)
-        self.scene = Scene(self.store, self.painter, self.selection_store, FigureRenderer(self.painter))
+        self.scene = Scene(self.store, self.painter, self.selection_store)
 
     def try_select(self, x, y):
         """
@@ -56,12 +54,6 @@ class EditorModel:
         """
         self.selection_store.clear_selection()
         self.scene.repaint()
-
-    def set_port(self, scene):
-        """
-        Подключение графической сцены к отрисовщику.
-        """
-        self.painter.set_port(scene)
 
     def create_object(self, x, y):
         """
@@ -289,11 +281,10 @@ class Scene:
     Класс сцены
     """
 
-    def __init__(self, store, painter, selection_store, figure_renderer):
+    def __init__(self, store, painter, selection_store):
         self.store = store
         self.painter = painter
         self.selection_store = selection_store
-        self.figure_renderer = figure_renderer
 
     def repaint(self):
         """
@@ -301,6 +292,6 @@ class Scene:
         """
         self.painter.clear()
         for object in self.store:
-            self.figure_renderer.draw(object)
+            self.painter.draw(object)
         for select in self.selection_store:
             select.draw(self.painter)

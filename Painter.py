@@ -1,30 +1,39 @@
 from PyQt5.QtGui import QPen
 from PyQt5 import QtGui
-from Properties import Properties
+from Figures import Line, Rectangle, Ellipse
+from GrafObject import Group
 
 class Painter:
     """
     Класс отрисовщик
     """
-    def __init__(self, properties=None):
-        super().__init__()
-        if properties is None:
-            properties = Properties()
-        self.set_properties(properties)
-
-    def set_properties(self, properties):
-        self.pen_color = QtGui.QColor(properties.pen_color)
-        self.pen_width = properties.pen_width
-        self.brush_color = QtGui.QColor(properties.brush_color)
-
-    def set_port(self, scene):
+    def __init__(self, scene):
         self.scene = scene
 
-    def line(self, x1, y1, x2, y2):
-        pen = QPen(self.pen_color, self.pen_width)
+    def draw(self, graf):
+        """Рисует примитив или рекурсивно рисует участников группы."""
+        if isinstance(graf, Group):
+            for child in graf:
+                self.draw(child)
+            return
+
+        if isinstance(graf, Line):
+            draw_geometry = self.line
+        elif isinstance(graf, Rectangle):
+            draw_geometry = self.rect
+        elif isinstance(graf, Ellipse):
+            draw_geometry = self.ellipse
+        else:
+            raise TypeError(f'Unsupported graphic object: {type(graf).__name__}')
+
+        frame = graf.frame
+        draw_geometry(frame.x1, frame.y1, frame.x2, frame.y2, graf.prop)
+
+    def line(self, x1, y1, x2, y2, properties):
+        pen = QPen(QtGui.QColor(properties.pen_color), properties.pen_width)
         self.scene.addLine(x1, y1, x2, y2, pen)
 
-    def rect(self, x1, y1, x2, y2):
+    def rect(self, x1, y1, x2, y2, properties):
         """
         Определение координат прямоугольника
         """
@@ -35,10 +44,10 @@ class Painter:
         w = xmax - xmin
         h = ymax - ymin
 
-        pen = QPen(self.pen_color, self.pen_width)
-        self.scene.addRect(xmin, ymin, w, h, pen, self.brush_color)
+        pen = QPen(QtGui.QColor(properties.pen_color), properties.pen_width)
+        self.scene.addRect(xmin, ymin, w, h, pen, QtGui.QColor(properties.brush_color))
 
-    def ellipse(self, x1, y1, x2, y2):
+    def ellipse(self, x1, y1, x2, y2, properties):
         """
         Определение координат эллипса
         """
@@ -49,8 +58,8 @@ class Painter:
         w = xmax - xmin
         h = ymax - ymin
 
-        pen = QPen(self.pen_color, self.pen_width)
-        self.scene.addEllipse(xmin, ymin, w, h, pen, self.brush_color)
+        pen = QPen(QtGui.QColor(properties.pen_color), properties.pen_width)
+        self.scene.addEllipse(xmin, ymin, w, h, pen, QtGui.QColor(properties.brush_color))
 
     def frame_selection(self, x1, y1, x2, y2, x3, y3, x4, y4):
         #маркеры
