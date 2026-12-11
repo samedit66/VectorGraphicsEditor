@@ -23,6 +23,6 @@ class FigureRenderer:
         else:
             raise TypeError(f'Unsupported graphic object: {type(graf).__name__}')
 
-        graf.prop.apply_props(self.painter)
+        self.painter.set_properties(graf.prop)
         frame = graf.frame
         draw_geometry(frame.x1, frame.y1, frame.x2, frame.y2)

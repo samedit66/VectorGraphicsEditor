@@ -1,22 +1,28 @@
 from PyQt5.QtGui import QPen
 from PyQt5 import QtGui
+from Properties import Properties
 
 class Painter:
     """
     Класс отрисовщик
     """
-    def __init__(self):
+    def __init__(self, properties=None):
         super().__init__()
-        self.pen_color = QtGui.QColor("green")
-        self.pen_width = 1
-        self.brush_color = QtGui.QColor("green")
+        if properties is None:
+            properties = Properties()
+        self.set_properties(properties)
 
-    def set_port(self, x0, y0, w, h, painter):
-        self.painter = painter
+    def set_properties(self, properties):
+        self.pen_color = QtGui.QColor(properties.pen_color)
+        self.pen_width = properties.pen_width
+        self.brush_color = QtGui.QColor(properties.brush_color)
+
+    def set_port(self, scene):
+        self.scene = scene
 
     def line(self, x1, y1, x2, y2):
         pen = QPen(self.pen_color, self.pen_width)
-        self.painter.addLine(x1, y1, x2, y2, pen)
+        self.scene.addLine(x1, y1, x2, y2, pen)
 
     def rect(self, x1, y1, x2, y2):
         """
@@ -30,7 +36,7 @@ class Painter:
         h = ymax - ymin
 
         pen = QPen(self.pen_color, self.pen_width)
-        self.painter.addRect(xmin, ymin, w, h, pen, self.brush_color)
+        self.scene.addRect(xmin, ymin, w, h, pen, self.brush_color)
 
     def ellipse(self, x1, y1, x2, y2):
         """
@@ -44,15 +50,15 @@ class Painter:
         h = ymax - ymin
 
         pen = QPen(self.pen_color, self.pen_width)
-        self.painter.addEllipse(xmin, ymin, w, h, pen, self.brush_color)
+        self.scene.addEllipse(xmin, ymin, w, h, pen, self.brush_color)
 
     def frame_selection(self, x1, y1, x2, y2, x3, y3, x4, y4):
         #маркеры
         pen = QPen(QtGui.QColor("black"), 1)
-        self.painter.addRect(x1 - 4, y1 - 4, 8, 8, pen)
-        self.painter.addRect(x2 - 4, y2 - 4, 8, 8, pen)
-        self.painter.addRect(x3 - 4, y3 - 4, 8, 8, pen)
-        self.painter.addRect(x4 - 4, y4 - 4, 8, 8, pen)
+        self.scene.addRect(x1 - 4, y1 - 4, 8, 8, pen)
+        self.scene.addRect(x2 - 4, y2 - 4, 8, 8, pen)
+        self.scene.addRect(x3 - 4, y3 - 4, 8, 8, pen)
+        self.scene.addRect(x4 - 4, y4 - 4, 8, 8, pen)
 
         #контур выделения
         xmax = max(x1, x3)
@@ -61,15 +67,15 @@ class Painter:
         ymin = min(y1, y3)
         w = xmax - xmin
         h = ymax - ymin
-        self.painter.addRect(xmin, ymin, w, h, pen)
+        self.scene.addRect(xmin, ymin, w, h, pen)
 
 
     def line_selection(self, x1, y1, x2, y2):
         # маркеры
         pen = QPen(QtGui.QColor("black"), 1)
-        self.painter.addRect(x1 - 4, y1 - 4, 8, 8, pen)
-        self.painter.addRect(x2 - 4, y2 - 4, 8, 8, pen)
+        self.scene.addRect(x1 - 4, y1 - 4, 8, 8, pen)
+        self.scene.addRect(x2 - 4, y2 - 4, 8, 8, pen)
 
 
     def clear(self):
-        self.painter.clear()
+        self.scene.clear()

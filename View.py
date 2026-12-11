@@ -2,7 +2,7 @@ from pathlib import Path
 
 from PyQt5.QtCore import Qt, QPointF, QSize, pyqtSignal
 from PyQt5 import QtCore
-from PyQt5.QtGui import QIcon
+from PyQt5.QtGui import QIcon, QColor
 from PyQt5.QtWidgets import (
     QAction, QColorDialog, QGraphicsScene, QGraphicsView, QLabel,
     QMainWindow, QSpinBox, QToolBar, QVBoxLayout, QWidget,
@@ -80,14 +80,10 @@ class View(QMainWindow):
         layout.addWidget(self.grview)
 
         # Подключаем основу и контур
-        self.pen_color = Qt.black
+        self.pen_color = "#000000"
         self.value_width = 1
-        self.x1 = -250
-        self.y1 = -250
-        self.x2 = 500
-        self.y2 = 500
         #Инициализация контроллера
-        self.controller = EditorController(EditorModel(SelectionFactory()), self.x1, self.y1, self.x2, self.y2, self.scene)
+        self.controller = EditorController(EditorModel(SelectionFactory()), self.scene)
 
         # Подключаем методы по нажатию на action
         self.scene.clicked.connect(self.point1)
@@ -170,14 +166,17 @@ class View(QMainWindow):
         Смена цвета фигуры
         """
         brush_color = QColorDialog.getColor()
-        self.controller.set_brush_prop(brush_color)
+        if brush_color.isValid():
+            self.controller.set_brush_prop(brush_color.name(QColor.HexArgb))
 
     def open_color_brush(self):
         """
         Смена цвета контура фигуры
         """
-        self.pen_color = QColorDialog.getColor()
-        self.controller.set_pen_props(self.pen_color, self.value_width)
+        color = QColorDialog.getColor()
+        if color.isValid():
+            self.pen_color = color.name(QColor.HexArgb)
+            self.controller.set_pen_props(self.pen_color, self.value_width)
 
     def spinbox_changed(self, value):
         """

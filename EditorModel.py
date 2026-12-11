@@ -1,10 +1,9 @@
-from PyQt5 import QtGui
 from Frame import Frame
 from GrafObject import Group
 from Painter import Painter
 from FigureRenderer import FigureRenderer
 from Figures import Line, Rectangle, Ellipse
-from Properties import Properties, PenProps, BrushProps
+from Properties import Properties
 
 
 class EditorModel:
@@ -61,12 +60,11 @@ class EditorModel:
             object.select = False
         self.scene.repaint()
 
-    def set_port(self, x1, y1, x2, y2, painter):
+    def set_port(self, scene):
         """
-        Установка средства рисования
-        :param painter: средство рисования
+        Подключение графической сцены к отрисовщику.
         """
-        self.painter.set_port(x1, y1, x2, y2, painter)
+        self.painter.set_port(scene)
 
     def create_object(self, x, y):
         """
@@ -164,8 +162,9 @@ class ObjectFactory:
 
     def __init__(self, store):
         self.object_type = None
-        self.pen_props = PenProps(QtGui.QColor("green"), 1)
-        self.brush_prop = BrushProps(QtGui.QColor("green"))
+        self.pen_color = "#008000"
+        self.pen_width = 1
+        self.brush_color = "#008000"
         self.store = store
 
     def set_pen_props(self, pen_color, pen_width):
@@ -175,14 +174,15 @@ class ObjectFactory:
         :param pen_width: толщина ручки
         :return:
         """
-        self.pen_props = PenProps(pen_color, pen_width)
+        self.pen_color = pen_color
+        self.pen_width = pen_width
 
     def set_brush_prop(self, brush_prop):
         """
         Установка свойств ручки
         :param brush_prop: заливка
         """
-        self.brush_prop = BrushProps(brush_prop)
+        self.brush_color = brush_prop
 
     def set_object_type(self, object):
         """
@@ -198,9 +198,7 @@ class ObjectFactory:
         :param y: координата y
         """
         frame = Frame(x, y, x, y)
-        prop = Properties()
-        prop.add(self.pen_props)
-        prop.add(self.brush_prop)
+        prop = Properties(self.pen_color, self.pen_width, self.brush_color)
 
         if self.object_type == "rect":
             rect = Rectangle(frame, prop)

@@ -3,9 +3,9 @@ class EditorController:
     """
     Класс контроллер
     """
-    def __init__(self, model, x, y, w, h, painter):
+    def __init__(self, model, scene):
         self.model = model
-        self.model.set_port(x, y, w, h, painter)
+        self.model.set_port(scene)
         self.active_state = ActiveStateContainer(self.model)
 
     def change_state(self, new_state):
