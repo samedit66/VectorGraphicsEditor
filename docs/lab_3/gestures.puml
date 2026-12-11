@@ -1,0 +1,43 @@
+@startuml
+hide footbox
+title ЛР №3 — один жест, одна команда
+actor Пользователь as User
+participant GraphicsScene as Scene
+participant EditorController as Controller
+participant DragPreview as Preview
+participant DrawingRenderer as Renderer
+participant EditorModel as Model
+participant Command
+
+User -> Scene: нажатие мыши
+Scene -> Controller: mouse_clicked(point)
+Controller -> Preview: создать копии фигур и запомнить start
+Controller -> Renderer: set_preview(preview)
+note over Preview, Model
+При создании примитив ещё не добавлен в рисунок.
+При движении исходные объекты остаются неизменными.
+end note
+loop Движения указателя
+    User -> Scene: движение мыши
+    Scene -> Controller: mouse_move(point)
+    Controller -> Preview: update(point)
+    Preview -> Preview: пересчитать копии от исходного состояния
+    Controller -> Renderer: repaint()
+end
+alt Отпускание мыши
+    Scene -> Controller: mouse_realised(point)
+    Controller -> Preview: update(point) с окончательной позицией
+    Controller -> Renderer: clear_preview()
+    Controller -> Model: add_object / move_objects / set_object_bounds
+    Model -> Command: создать и execute(drawing)
+    Model -> Model: одна запись undo; очистить redo
+    Model -> Renderer: on_drawing_changed(change)
+    Controller -> Controller: обновить экранное выделение
+else Escape или смена инструмента
+    User -> Controller: cancel_interaction()
+    Controller -> Renderer: clear_preview()
+    note over Controller, Model
+    Рисунок, undo и redo не изменяются.
+    end note
+end
+@enduml

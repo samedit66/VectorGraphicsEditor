@@ -1,0 +1,38 @@
+@startuml
+skinparam componentStyle rectangle
+skinparam packageStyle folder
+top to bottom direction
+title ЛР №3 — граница модели и взаимодействия
+package "Другое" {
+    component "View / GraphicsScene" as View
+    component "EditorController / State" as Controller
+    component "DragPreview / ShapeFactory / Selection" as Tools
+    component "DrawingRenderer / Painter" as Renderer
+    component HistoryActions as Actions
+    View --> Controller
+    Controller --> Tools
+    Controller --> Renderer : preview и маркеры
+}
+package "Модель" {
+    component EditorModel as Model
+    component Drawing
+    component "Command и конкретные команды" as Commands
+    component "DrawingObject / ShapeGroup" as Objects
+    component "GeometrySnapshot / Bounds / Point / ShapeStyle" as Geometry
+    interface DrawingChangeListener as Listener
+    component DrawingChange as Change
+    Model --> Commands : выполнение / undo / redo
+    Model *-- Drawing : рисунок
+    Commands --> Drawing : публичные операции
+    Drawing --> Objects : состав и геометрия
+    Objects --> Geometry
+    Model --> Change : diff
+    Model --> Listener : уведомление после истории
+}
+Controller --> Model : завершённые действия
+Renderer --> Model : чтение
+Actions --> Model : can_undo / can_redo
+Renderer ..|> Listener
+Actions ..|> Listener
+Tools --> Objects : создание и копии для preview
+@enduml

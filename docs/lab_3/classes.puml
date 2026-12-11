@@ -1,0 +1,286 @@
+@startuml
+' Layout links do not introduce software dependencies.
+top to bottom direction
+skinparam packageStyle folder
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+skinparam defaultFontSize 11
+skinparam nodesep 25
+skinparam ranksep 35
+hide empty members
+title Лабораторная №3 — Команда и история рисунка
+
+package "Другое" as Other {
+    class View {
+        + undo_action
+        + redo_action
+        + delete_action
+        + cancel_action
+    }
+    class GraphicsScene <<Qt>>
+    class Painter <<Qt>>
+    class DrawingRenderer {
+        + preview: DragPreview
+        + on_drawing_changed(change)
+        + repaint()
+        + repaint_selection()
+        + set_preview(preview)
+        + clear_preview()
+    }
+    class HistoryActions {
+        + on_drawing_changed(change)
+        + update()
+    }
+    class EditorController {
+        + preview: DragPreview
+        + begin_creation(point)
+        + begin_selection_drag(point)
+        + update_drag(point)
+        + finish_drag(point)
+        + cancel_interaction()
+        + delete_selected()
+        + undo()
+        + redo()
+        + group()
+        + ungroup()
+    }
+    class DragPreview {
+        + kind: add / move / resize
+        + objects: tuple
+        + previews: tuple
+        + start: Point
+        + last: Point
+        + marker: int
+        + update(point)
+    }
+    class ShapeFactory {
+        + object_type
+        + create_object(point)
+    }
+    class SelectionStore {
+        + selected_objects()
+        + retain_objects(objects)
+    }
+    abstract class Selection {
+        + graf: DrawingObject
+        + try_grab(point)
+        + change_selection()
+        + draw(painter)
+    }
+    class FramedObjSelection
+    class LineSelection
+    class SelectionFactory
+    class ActiveStateContainer {
+        + ctrl_state: bool
+        + change_state(name)
+    }
+    class State
+    class EmptyState
+    class SingleSelState
+    class MultiSelState
+    class ObjectCreateState
+    class DragState
+
+    View -[norank]-> EditorController : действия пользователя
+    View -[norank]-> GraphicsScene
+    View -[norank]-> HistoryActions
+    DrawingRenderer -[norank]-> Painter
+    Painter -[norank]-> GraphicsScene
+    DrawingRenderer -[norank]-> SelectionStore
+    EditorController -[norank]-> DrawingRenderer : preview и маркеры
+    EditorController -[norank]-> ShapeFactory
+    EditorController -[norank]-> SelectionStore
+    EditorController -[norank]-> SelectionFactory
+    EditorController -[norank]-> DragPreview
+    DrawingRenderer -[norank]-> DragPreview
+    SelectionFactory -[dashed,norank]-> FramedObjSelection
+    SelectionFactory -[dashed,norank]-> LineSelection
+    SelectionStore o-[norank]- Selection
+    Selection <|-[norank]- FramedObjSelection
+    FramedObjSelection <|-[norank]- LineSelection
+    EditorController -[norank]-> ActiveStateContainer
+    ActiveStateContainer -[norank]-> State
+    State -[norank]-> EditorController
+    State <|-[norank]- EmptyState
+    State <|-[norank]- SingleSelState
+    State <|-[norank]- MultiSelState
+    State <|-[norank]- ObjectCreateState
+    State <|-[norank]- DragState
+}
+
+package "Модель" as Model {
+    class EditorModel <<Invoker>> {
+        - _drawing: Drawing
+        - _undo_stack: list[Command]
+        - _redo_stack: list[Command]
+        + can_undo: bool
+        + can_redo: bool
+        + add_object(object)
+        + remove_objects(objects)
+        + move_objects(objects, dx, dy)
+        + set_object_bounds(object, bounds)
+        + group(objects)
+        + ungroup(group: ShapeGroup)
+        + clear()
+        + undo()
+        + redo()
+        - _execute(command)
+        - _publish(change)
+    }
+    class Drawing <<Receiver>> {
+        - _objects: list[DrawingObject]
+        + objects: tuple[DrawingObject]
+        + indexed_objects(objects)
+        + insert_objects(indexed_objects)
+        + remove_objects(objects)
+        + replace_objects(removed, inserted)
+        + capture_geometry(objects)
+        + restore_geometry(objects, states)
+    }
+    abstract class Command {
+        {abstract} + execute(drawing): DrawingChange
+        {abstract} + undo(drawing): DrawingChange
+    }
+    class AddObjectCommand {
+        + object: DrawingObject
+        + index: int
+        + geometry: GeometrySnapshot
+    }
+    class RemoveObjectsCommand {
+        + indexed_objects: tuple
+    }
+    class GroupCommand {
+        + indexed_objects: tuple
+        + group: ShapeGroup
+    }
+    class UngroupCommand {
+        + group: ShapeGroup
+        + indexed_members: tuple
+    }
+    class "_GeometryCommand" as GeometryCommand {
+        + objects: tuple
+        + before: tuple[GeometrySnapshot]
+        + after: tuple[GeometrySnapshot]
+        - _apply(states): DrawingChange
+    }
+    class MoveObjectsCommand
+    class SetBoundsCommand
+    class GeometrySnapshot <<frozen, slots>> {
+        + first: Point
+        + second: Point
+        + children: tuple[GeometrySnapshot]
+        + translated(dx, dy): GeometrySnapshot
+    }
+    abstract class DrawingObject {
+        + bounds: Bounds
+        + set_bounds(bounds)
+        + in_body(point)
+        + capture_geometry(): GeometrySnapshot
+        + restore_geometry(state)
+    }
+    abstract class Shape {
+        + style: ShapeStyle
+    }
+    class ShapeGroup {
+        - _members: tuple
+        + __iter__()
+        + set_bounds(bounds)
+    }
+    class Line
+    class Rectangle
+    class Ellipse
+    class ShapeStyle
+    class Bounds {
+        + first: Point
+        + second: Point
+        + move(dx, dy)
+    }
+    class Point <<frozen, slots>>
+    class DrawingChange <<frozen>> {
+        + added: tuple
+        + removed: tuple
+        + updated: tuple
+    }
+    abstract class DrawingChangeListener {
+        {abstract} + on_drawing_changed(change)
+    }
+
+    EditorModel o-[norank]- Command : история
+    Command -[dashed,norank]-> Drawing : публичные операции
+    EditorModel *-[norank]- Drawing : рисунок
+    Drawing o-[norank]- DrawingObject : корни рисунка
+    EditorModel -[dashed,norank]-> DrawingChange : публикует после истории
+    EditorModel o-[norank]- DrawingChangeListener : подписчики
+    Command <|-[norank]- AddObjectCommand
+    Command <|-[norank]- RemoveObjectsCommand
+    Command <|-[norank]- GroupCommand
+    Command <|-[norank]- UngroupCommand
+    Command <|-[norank]- GeometryCommand
+    GeometryCommand <|-[norank]- MoveObjectsCommand
+    GeometryCommand <|-[norank]- SetBoundsCommand
+    GeometryCommand -[norank]-> GeometrySnapshot
+    AddObjectCommand -[norank]-> GeometrySnapshot
+    GeometrySnapshot o-[norank]- GeometrySnapshot : участники
+    DrawingObject -[dashed,norank]-> GeometrySnapshot : сохраняет и восстанавливает
+    DrawingObject *-[norank]- Bounds
+    Bounds -[norank]-> Point
+    DrawingObject <|-[norank]- Shape
+    DrawingObject <|-[norank]- ShapeGroup
+    ShapeGroup o-[norank]- DrawingObject
+    Shape *-[norank]- ShapeStyle
+    Shape <|-[norank]- Line
+    Shape <|-[norank]- Rectangle
+    Shape <|-[norank]- Ellipse
+}
+
+EditorController -[norank]-> EditorModel : завершённая операция
+DrawingRenderer -[norank]-> EditorModel : читает рисунок
+DrawingRenderer -[norank]-|> DrawingChangeListener
+HistoryActions -[norank]-|> DrawingChangeListener
+HistoryActions -[norank]-> EditorModel : can_undo / can_redo
+Selection -[norank]-> DrawingObject : только чтение
+DragPreview -[dashed,norank]-> DrawingObject : изменяет копии
+
+Other -[hidden]down-> Model
+View -[hidden]right-> DrawingRenderer
+DrawingRenderer -[hidden]right-> HistoryActions
+View -[hidden]down-> EditorController
+EditorController -[hidden]down-> DragPreview
+DragPreview -[hidden]right-> ShapeFactory
+ShapeFactory -[hidden]right-> SelectionStore
+SelectionStore -[hidden]down-> Selection
+Selection -[hidden]right-> ActiveStateContainer
+ActiveStateContainer -[hidden]down-> State
+State -[hidden]down-> EmptyState
+EmptyState -[hidden]right-> SingleSelState
+SingleSelState -[hidden]right-> MultiSelState
+MultiSelState -[hidden]right-> ObjectCreateState
+ObjectCreateState -[hidden]right-> DragState
+Selection -[hidden]down-> FramedObjSelection
+FramedObjSelection -[hidden]right-> LineSelection
+LineSelection -[hidden]right-> SelectionFactory
+SelectionFactory -[hidden]right-> Painter
+Painter -[hidden]right-> GraphicsScene
+GraphicsScene -[hidden]down-> EditorModel
+DragState -[hidden]down-> EditorModel
+EditorModel -[hidden]down-> Command
+Command -[hidden]down-> AddObjectCommand
+AddObjectCommand -[hidden]right-> RemoveObjectsCommand
+RemoveObjectsCommand -[hidden]right-> GeometryCommand
+GeometryCommand -[hidden]down-> MoveObjectsCommand
+MoveObjectsCommand -[hidden]right-> SetBoundsCommand
+SetBoundsCommand -[hidden]right-> GroupCommand
+GroupCommand -[hidden]right-> UngroupCommand
+MoveObjectsCommand -[hidden]down-> GeometrySnapshot
+GeometrySnapshot -[hidden]right-> DrawingChange
+DrawingChange -[hidden]right-> DrawingChangeListener
+GeometrySnapshot -[hidden]down-> DrawingObject
+DrawingObject -[hidden]down-> Shape
+Shape -[hidden]right-> ShapeGroup
+ShapeGroup -[hidden]right-> Bounds
+Shape -[hidden]down-> Line
+Line -[hidden]right-> Rectangle
+Rectangle -[hidden]right-> Ellipse
+Ellipse -[hidden]right-> ShapeStyle
+Bounds -[hidden]down-> Point
+@enduml

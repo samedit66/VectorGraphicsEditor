@@ -1,0 +1,38 @@
+@startuml
+hide footbox
+title ЛР №3 — групповое удаление с восстановлением порядка
+actor Пользователь as User
+participant EditorController as Controller
+participant SelectionStore as Selection
+participant EditorModel as Model
+participant RemoveObjectsCommand as Command
+participant Drawing
+participant DrawingRenderer as Renderer
+
+User -> Controller: Delete
+Controller -> Selection: selected_objects()
+Selection --> Controller: выбранные корневые объекты
+Controller -> Model: remove_objects(objects)
+Model -> Drawing: indexed_objects(objects)
+Drawing --> Model: проверенные пары (индекс, объект)
+Model -> Command: создать команду
+Model -> Command: execute(drawing)
+Command -> Drawing: remove_objects(objects)
+Command --> Model: DrawingChange(removed=objects)
+Model -> Model: записать команду в историю
+Model -> Renderer: on_drawing_changed(change)
+Renderer -> Selection: retain_objects(оставшиеся объекты)
+Renderer -> Renderer: repaint()
+
+User -> Controller: Undo
+Controller -> Model: undo()
+Model -> Command: undo(drawing)
+Command -> Drawing: insert_objects(indexed_objects)
+Command --> Model: DrawingChange(added=objects)
+Model -> Model: перенести команду в redo
+Model -> Renderer: on_drawing_changed(change)
+note over Model, Command
+Возвращаются те же объекты на исходные позиции.
+Очистка рисунка использует эту же команду для всех корней.
+end note
+@enduml

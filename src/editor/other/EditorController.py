@@ -1,11 +1,11 @@
-from editor.other.ShapeFactory import ShapeFactory
+from editor.model.DrawingObject import ShapeGroup
 from editor.model.Point import Point
+from editor.other.DragPreview import DragPreview
+from editor.other.ShapeFactory import ShapeFactory
 
 
 class EditorController:
-    """
-    Класс контроллер
-    """
+    """Переводит действия пользователя в завершённые операции рисунка."""
 
     def __init__(self, model, scene, selection_store, selection_factory):
         self.model = model
@@ -13,10 +13,11 @@ class EditorController:
         self.selection_store = selection_store
         self.selection_factory = selection_factory
         self.object_factory = ShapeFactory()
+        self.preview: DragPreview | None = None
         self.active_state = ActiveStateContainer(self)
-        self.scene.repaint_selection()
 
     def change_state(self, new_state):
+        self.cancel_interaction()
         self.active_state.change_state(new_state)
         self.scene.repaint_selection()
 
@@ -39,95 +40,172 @@ class EditorController:
 
     def mouse_move(self, point: Point):
         self.active_state.mouse_move(point)
-        self.scene.repaint_selection()
 
     def ctrl_on(self):
-        self.active_state.ctrl_on()
+        self.active_state.ctrl_state = True
 
     def ctrl_off(self):
-        self.active_state.ctrl_off()
+        self.active_state.ctrl_state = False
+
+    def _selection_state(self):
+        count = len(self.selection_store.selected_objects())
+        return "empty" if count == 0 else "single" if count == 1 else "multi"
+
+    def cancel_interaction(self):
+        self.preview = None
+        self.scene.clear_preview()
+        self.active_state.change_state(self._selection_state())
 
     def group(self):
+        self.cancel_interaction()
         group = self.model.group(self.selection_store.selected_objects())
         if group is not None:
             self.clear_selection()
             self.selection_store.add(self.selection_factory.create(group))
+        self.active_state.change_state(self._selection_state())
         self.scene.repaint_selection()
 
     def ungroup(self):
-        members = self.model.ungroup(self.selection_store.selected_objects())
-        if members is not None:
+        self.cancel_interaction()
+        group = next(
+            (
+                object
+                for object in reversed(self.selection_store.selected_objects())
+                if isinstance(object, ShapeGroup)
+            ),
+            None,
+        )
+        if group is not None:
+            self.model.ungroup(group)
             self.clear_selection()
+        self.active_state.change_state(self._selection_state())
         self.scene.repaint_selection()
 
     def ungroup_state(self):
-        self.active_state.ungroup_state()
-        self.scene.repaint_selection()
+        self.cancel_interaction()
 
     def clear(self):
+        self.cancel_interaction()
         self.model.clear()
         self.clear_selection()
+        self.active_state.change_state("empty")
         self.scene.repaint_selection()
 
-    def create_object(self, point: Point):
-        object = self.object_factory.create_object(point)
-        self.model.add_object(object)
-        self.selection_store.add(self.selection_factory.create(object))
-        return object
+    def delete_selected(self):
+        self.cancel_interaction()
+        self.model.remove_objects(self.selection_store.selected_objects())
+        self.clear_selection()
+        self.active_state.change_state("empty")
+        self.scene.repaint_selection()
+
+    def undo(self):
+        self.cancel_interaction()
+        self.clear_selection()
+        self.active_state.change_state("empty")
+        self.model.undo()
+        self.scene.repaint_selection()
+
+    def redo(self):
+        self.cancel_interaction()
+        self.clear_selection()
+        self.active_state.change_state("empty")
+        self.model.redo()
+        self.scene.repaint_selection()
+
+    def clear_selection(self):
+        self.selection_store.clear_selection()
 
     def try_select(self, point: Point):
-        for object in self.model.store:
+        for object in reversed(self.model.store):
             if object.in_body(point):
                 self.selection_store.add(self.selection_factory.create(object))
                 return True
         return False
 
-    def clear_selection(self):
-        self.selection_store.clear_selection()
+    def begin_creation(self, point: Point):
+        object = self.object_factory.create_object(point)
+        self.preview = DragPreview("add", (object,), point)
+        self.scene.set_preview(self.preview)
+        self.active_state.change_state("drag")
 
-    def try_grab(self, point: Point):
-        return self.selection_store.try_grab(point)
+    def begin_selection_drag(self, point: Point):
+        if self.active_state.ctrl_state:
+            self.try_select(point)
+            self.active_state.change_state(self._selection_state())
+            return
 
-    def try_drag_to(self, point: Point):
-        self.selection_store.try_drag_to(point)
+        selected = self.selection_store.selected_objects()
+        if len(selected) == 1:
+            selector = next(iter(self.selection_store))
+            if selector.try_grab(point):
+                self._begin_drag(point, selector.drag or 0)
+                return
+        elif any(object.in_body(point) for object in selected):
+            self._begin_drag(point)
+            return
+
+        self.clear_selection()
+        if self.try_select(point):
+            self._begin_drag(point)
+        else:
+            self.active_state.change_state("empty")
+
+    def _begin_drag(self, point: Point, marker: int = 0):
+        self.preview = DragPreview(
+            "resize" if marker else "move",
+            self.selection_store.selected_objects(),
+            point,
+            marker,
+        )
+        self.scene.set_preview(self.preview)
+        self.active_state.change_state("drag")
+
+    def update_drag(self, point: Point):
+        if self.preview is not None:
+            self.preview.update(point)
+            self.scene.repaint()
+
+    def finish_drag(self, point: Point):
+        preview = self.preview
+        if preview is None:
+            return
+        preview.update(point)
+        self.preview = None
+        self.scene.clear_preview()
+        if preview.kind == "add":
+            object = preview.previews[0]
+            self.model.add_object(object)
+            self.clear_selection()
+            self.selection_store.add(self.selection_factory.create(object))
+        elif preview.kind == "move":
+            self.model.move_objects(
+                preview.objects,
+                point.x - preview.start.x,
+                point.y - preview.start.y,
+            )
+        else:
+            self.model.set_object_bounds(preview.objects[0], preview.previews[0].bounds)
+        self.active_state.change_state(self._selection_state())
+        self.scene.repaint_selection()
 
 
 class ActiveStateContainer:
-    """
-    Контроль состояний
-    """
-
     def __init__(self, editor):
         self.editor = editor
-        self.current_state = None
-        self.state = EmptyState(self.editor, self)
+        self.ctrl_state = False
+        self.current_state = "empty"
+        self.state = EmptyState(editor, self)
 
     def change_state(self, new_state):
-        """
-        Метод смены состояний
-        :param new_state: новое состояние
-        """
+        states = {
+            "empty": EmptyState,
+            "create": ObjectCreateState,
+            "single": SingleSelState,
+            "multi": MultiSelState,
+            "drag": DragState,
+        }
         self.current_state = new_state
-
-        if self.current_state == "empty":
-            self.state = EmptyState(self.editor, self)
-        elif self.current_state == "create":
-            self.state = ObjectCreateState(self.editor, self)
-        elif self.current_state == "single":
-            self.state = SingleSelState(self.editor, self)
-        elif self.current_state == "multi":
-            self.state = MultiSelState(self.editor, self)
-        elif self.current_state == "drag":
-            self.state = DragState(self.editor, self)
-
-    def ctrl_on(self):
-        self.state.ctrl_on()
-
-    def ctrl_off(self):
-        self.state.ctrl_off()
-
-    def ungroup_state(self):
-        self.state.ungroup_state()
+        self.state = states[new_state](self.editor, self)
 
     def mouse_clicked(self, point: Point):
         self.state.mouse_clicked(point)
@@ -140,131 +218,47 @@ class ActiveStateContainer:
 
 
 class State:
-    """
-    Класс состояния
-    """
-
     def __init__(self, editor, active_state):
         self.editor = editor
         self.active_state = active_state
-        self.ctrl_state = False
 
     def mouse_clicked(self, point: Point):
-        pass
+        self.editor.begin_selection_drag(point)
 
     def mouse_realised(self, point: Point):
         pass
 
     def mouse_move(self, point: Point):
-        pass
-
-    def ctrl_on(self):
-        self.ctrl_state = True
-
-    def ctrl_off(self):
-        self.ctrl_state = False
-
-    def ungroup_state(self):
         pass
 
 
 class ObjectCreateState(State):
-    """
-    Класс состояния создания
-    """
-
     def __init__(self, editor, active_state):
         super().__init__(editor, active_state)
         self.editor.clear_selection()
 
     def mouse_clicked(self, point: Point):
-        self.editor.create_object(point)
-        self.editor.try_grab(point)
-        self.active_state.change_state("drag")
-
-    def mouse_realised(self, point: Point):
-        pass
-
-    def mouse_move(self, point: Point):
-        pass
+        self.editor.begin_creation(point)
 
 
 class EmptyState(State):
-    """
-    Класс пустого состояния
-    """
-
-    def __init__(self, editor, active_state):
-        super().__init__(editor, active_state)
-        self.editor.clear_selection()
-
-    def mouse_clicked(self, point: Point):
-        if self.editor.try_select(point):
-            self.active_state.change_state("single")
-            if self.editor.try_grab(point):
-                self.active_state.change_state("drag")
-
-    def mouse_realised(self, point: Point):
-        pass
-
-    def mouse_move(self, point: Point):
-        pass
-
-
-class DragState(State):
-    """
-    Класс состояния протяжки
-    """
-
-    def __init__(self, editor, active_state):
-        super().__init__(editor, active_state)
-
-    def mouse_realised(self, point: Point):
-        self.active_state.change_state("single")
-
-    def mouse_move(self, point: Point):
-        self.editor.try_drag_to(point)
+    pass
 
 
 class SingleSelState(State):
-    """
-    Класс состояния при одном выделении
-    """
-
-    def __init__(self, editor, active_state):
-        super().__init__(editor, active_state)
-
-    def mouse_clicked(self, point: Point):
-        if self.editor.try_grab(point):
-            self.active_state.change_state("drag")
-
-        elif self.editor.try_select(point):
-            if self.ctrl_state:
-                self.active_state.change_state("multi")
-            else:
-                self.editor.clear_selection()
-                self.editor.try_select(point)
-            self.editor.try_grab(point)
-            self.active_state.change_state("drag")
-        else:
-            self.active_state.change_state("empty")
-
-    def mouse_realised(self, point: Point):
-        pass
-
-    def mouse_move(self, point: Point):
-        pass
+    pass
 
 
 class MultiSelState(State):
-    """
-    Класс состояния при множественном выделении
-    """
+    pass
 
-    def __init__(self, editor, active_state):
-        super().__init__(editor, active_state)
 
+class DragState(State):
     def mouse_clicked(self, point: Point):
-        if self.ctrl_state:
-            self.editor.try_select(point)
-            self.editor.try_grab(point)
+        pass
+
+    def mouse_realised(self, point: Point):
+        self.editor.finish_drag(point)
+
+    def mouse_move(self, point: Point):
+        self.editor.update_drag(point)

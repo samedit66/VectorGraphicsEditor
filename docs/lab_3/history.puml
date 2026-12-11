@@ -1,0 +1,51 @@
+@startuml
+hide footbox
+title ЛР №3 — выполнение, отмена и повтор команды
+actor Пользователь as User
+participant EditorController as Controller
+participant EditorModel as Model
+participant Command
+participant Drawing
+participant DrawingRenderer as Renderer
+participant HistoryActions as Actions
+
+User -> Controller: завершённое действие
+Controller -> Model: add_object / remove_objects / move_objects
+Model -> Drawing: проверить аргументы при подготовке команды
+Model -> Command: создать команду с данными до и после
+Model -> Command: execute(drawing)
+Command -> Drawing: публичные операции рисунка
+Command --> Model: DrawingChange
+Model -> Model: добавить команду в undo; очистить redo
+Model -> Renderer: on_drawing_changed(change)
+Renderer -> Model: прочитать согласованный рисунок
+Renderer -> Renderer: repaint()
+Model -> Actions: on_drawing_changed(change)
+Actions -> Model: can_undo / can_redo
+Actions -> Actions: обновить кнопки
+Model --> Controller
+
+User -> Controller: undo()
+Controller -> Controller: отменить preview, очистить выделение
+Controller -> Model: undo()
+Model -> Command: undo(drawing)
+Command -> Drawing: восстановить исходное состояние
+Command --> Model: обратный DrawingChange
+Model -> Model: перенести команду из undo в redo
+Model -> Renderer: on_drawing_changed(change)
+Model -> Actions: on_drawing_changed(change)
+
+User -> Controller: redo()
+Controller -> Model: redo()
+Model -> Command: execute(drawing)
+Command -> Drawing: восстановить сохранённый результат
+Command --> Model: DrawingChange
+Model -> Model: перенести команду из redo в undo
+Model -> Renderer: on_drawing_changed(change)
+Model -> Actions: on_drawing_changed(change)
+
+note over Model, Command
+История обновляется до уведомления слушателей.
+No-op и ошибки проверки аргументов не меняют историю.
+end note
+@enduml

@@ -1,7 +1,11 @@
-from abc import ABC, abstractmethod
+from __future__ import annotations
+
 import copy
+from abc import ABC, abstractmethod
 from collections.abc import Iterable, Iterator
+
 from editor.model.Bounds import Bounds
+from editor.model.GeometrySnapshot import GeometrySnapshot
 from editor.model.Point import Point
 from editor.model.ShapeStyle import ShapeStyle
 
@@ -20,6 +24,12 @@ class DrawingObject(ABC):
     @property
     def bounds(self) -> Bounds:
         return copy.deepcopy(self._bounds)
+
+    def capture_geometry(self) -> GeometrySnapshot:
+        return GeometrySnapshot(self._bounds.first, self._bounds.second)
+
+    def restore_geometry(self, state: GeometrySnapshot) -> None:
+        self._bounds = Bounds(state.first, state.second)
 
     @abstractmethod
     def in_body(self, point: Point) -> bool:
@@ -48,7 +58,7 @@ class ShapeGroup(DrawingObject):
         objects = tuple(objects)
         if not objects:
             raise ValueError("Группа должна содержать хотя бы один объект")
-        
+
         bounds = Bounds.enclosing(obj.bounds for obj in objects)
         super().__init__(bounds)
         width = bounds.second.x - bounds.first.x
@@ -73,7 +83,7 @@ class ShapeGroup(DrawingObject):
 
     def set_bounds(self, bounds: Bounds) -> None:
         super().set_bounds(bounds)
-        
+
         width = bounds.second.x - bounds.first.x
         height = bounds.second.y - bounds.first.y
         origin = bounds.first
@@ -85,6 +95,18 @@ class ShapeGroup(DrawingObject):
                 relative.second.x * width, relative.second.y * height
             )
             obj.set_bounds(Bounds(first, second))
+
+    def capture_geometry(self) -> GeometrySnapshot:
+        return GeometrySnapshot(
+            self._bounds.first,
+            self._bounds.second,
+            tuple(object.capture_geometry() for object in self),
+        )
+
+    def restore_geometry(self, state: GeometrySnapshot) -> None:
+        super().restore_geometry(state)
+        for object, child in zip(self, state.children, strict=True):
+            object.restore_geometry(child)
 
     def in_body(self, point: Point) -> bool:
         return any(obj.in_body(point) for obj in self)

@@ -1,8 +1,8 @@
 from pathlib import Path
 
-from PyQt5.QtCore import Qt, QPointF, QSize, pyqtSignal
 from PyQt5 import QtCore
-from PyQt5.QtGui import QIcon, QColor
+from PyQt5.QtCore import QPointF, QSize, Qt, pyqtSignal
+from PyQt5.QtGui import QColor, QIcon, QKeySequence
 from PyQt5.QtWidgets import (
     QAction,
     QColorDialog,
@@ -15,12 +15,40 @@ from PyQt5.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
-from editor.other.EditorController import EditorController
+
+from editor.model.DrawingChange import DrawingChangeListener
 from editor.model.EditorModel import EditorModel
-from editor.other.Selection import SelectionFactory, SelectionStore
-from editor.other.Painter import Painter
-from editor.other.DrawingRenderer import DrawingRenderer
 from editor.model.Point import Point
+from editor.other.DrawingRenderer import DrawingRenderer
+from editor.other.EditorController import EditorController
+from editor.other.Painter import Painter
+from editor.other.Selection import SelectionFactory, SelectionStore
+
+
+def _history_shortcuts(standard, *alternatives):
+    """Qt может уже включать Ctrl-комбинацию в платформенный набор."""
+    candidates = [
+        *QKeySequence.keyBindings(standard),
+        *(QKeySequence(value) for value in alternatives),
+    ]
+    return list({sequence.toString(): sequence for sequence in candidates}.values())
+
+
+class HistoryActions(DrawingChangeListener):
+    """Адаптер событий модели к доступности Qt-действий истории."""
+
+    def __init__(self, model, undo_action, redo_action):
+        self.model = model
+        self.undo_action = undo_action
+        self.redo_action = redo_action
+        self.update()
+
+    def update(self):
+        self.undo_action.setEnabled(self.model.can_undo)
+        self.redo_action.setEnabled(self.model.can_redo)
+
+    def on_drawing_changed(self, change):
+        self.update()
 
 
 class GraphicsScene(QGraphicsScene):
@@ -34,6 +62,7 @@ class GraphicsScene(QGraphicsScene):
         Событие нажатия мышки
         """
         sp = event.scenePos()
+        self.keypresssignal.emit(bool(event.modifiers() & Qt.ControlModifier))
         self.clicked.emit(sp)
         super().mousePressEvent(event)
 
@@ -101,17 +130,24 @@ class View(QMainWindow):
         drawing_scene = DrawingRenderer(model, Painter(self.scene), selection_store)
         model.subscribe(drawing_scene)
         self.controller = EditorController(
-            model, drawing_scene, selection_store, SelectionFactory(model)
+            model, drawing_scene, selection_store, SelectionFactory()
         )
+        self.history_actions = HistoryActions(model, self.undo_action, self.redo_action)
+        model.subscribe(self.history_actions)
         drawing_scene.repaint()
 
         # Подключаем методы по нажатию на action
         self.scene.clicked.connect(self.point1)
         self.scene.released.connect(self.point2)
         self.scene.move.connect(self.point3)
+        self.scene.keypresssignal.connect(self.set_ctrl_state)
 
         # Подключаем методы по нажатию на action в toolbar
         self.trash_action.triggered.connect(self.clear)
+        self.undo_action.triggered.connect(self.controller.undo)
+        self.redo_action.triggered.connect(self.controller.redo)
+        self.delete_action.triggered.connect(self.controller.delete_selected)
+        self.cancel_action.triggered.connect(self.controller.cancel_interaction)
         self.line_action.triggered.connect(self.click_line)
         self.rect_action.triggered.connect(self.click_rect)
         self.select_action.triggered.connect(self.click_select)
@@ -126,7 +162,14 @@ class View(QMainWindow):
 
     def closeEvent(self, event):
         self.controller.model.unsubscribe(self.controller.scene)
+        self.controller.model.unsubscribe(self.history_actions)
         super().closeEvent(event)
+
+    def set_ctrl_state(self, pressed):
+        if pressed:
+            self.controller.ctrl_on()
+        else:
+            self.controller.ctrl_off()
 
     def set_actions(self):
         icons = Path(__file__).resolve().parent / "images"
@@ -162,8 +205,23 @@ class View(QMainWindow):
         self.figure_toolbar.addAction(self.ungroup_action)
         # кнопка очистки
         self.trash_action = QAction(QIcon(str(icons / "trash.png")), "trash", self)
-        self.trash_action.setStatusTip("trash")
+        self.trash_action.setText("Очистить")
+        self.trash_action.setStatusTip("Очистить рисунок")
         self.figure_toolbar.addAction(self.trash_action)
+        self.delete_action = QAction("Удалить", self)
+        self.delete_action.setShortcut(QKeySequence.Delete)
+        self.figure_toolbar.addAction(self.delete_action)
+        self.undo_action = QAction(QIcon(str(icons / "undo.ico")), "Отменить", self)
+        self.undo_action.setShortcuts(_history_shortcuts(QKeySequence.Undo, "Ctrl+Z"))
+        self.figure_toolbar.addAction(self.undo_action)
+        self.redo_action = QAction("Повторить", self)
+        self.redo_action.setShortcuts(
+            _history_shortcuts(QKeySequence.Redo, "Ctrl+Shift+Z", "Ctrl+Y")
+        )
+        self.figure_toolbar.addAction(self.redo_action)
+        self.cancel_action = QAction("Отменить жест", self)
+        self.cancel_action.setShortcut(QKeySequence(Qt.Key_Escape))
+        self.addAction(self.cancel_action)
         # кнопка выбора цвета
         self.color_selection = QAction("Сменить цвет \nфигуры", self)
         self.color_selection.setStatusTip("color")

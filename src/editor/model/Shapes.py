@@ -3,7 +3,6 @@ import math
 from editor.model.DrawingObject import Shape
 from editor.model.Point import Point
 
-
 LINE_HIT_TOLERANCE: float = 5
 
 
@@ -22,7 +21,7 @@ class Line(Shape):
                 math.hypot(point.x - bounds.first.x, point.y - bounds.first.y)
                 < LINE_HIT_TOLERANCE
             )
-        
+
         projection = (
             (point.x - bounds.first.x) * dx + (point.y - bounds.first.y) * dy
         ) / length_squared
@@ -36,13 +35,10 @@ class Rectangle(Shape):
 
     def in_body(self, point: Point) -> bool:
         bounds = self.bounds
-        return (
-            min(bounds.first.x, bounds.second.x)
-            < point.x
-            < max(bounds.first.x, bounds.second.x)
-            and min(bounds.first.y, bounds.second.y)
-            < point.y
-            < max(bounds.first.y, bounds.second.y)
+        return min(bounds.first.x, bounds.second.x) < point.x < max(
+            bounds.first.x, bounds.second.x
+        ) and min(bounds.first.y, bounds.second.y) < point.y < max(
+            bounds.first.y, bounds.second.y
         )
 
 
@@ -56,7 +52,7 @@ class Ellipse(Shape):
         radius_y = abs(bounds.second.y - bounds.first.y) / 2
         if radius_x == 0 or radius_y == 0:
             return False
-        
+
         center_x = (bounds.first.x + bounds.second.x) / 2
         center_y = (bounds.first.y + bounds.second.y) / 2
         return ((point.x - center_x) / radius_x) ** 2 + (

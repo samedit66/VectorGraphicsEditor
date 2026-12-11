@@ -1,16 +1,36 @@
 from collections.abc import Iterable, Iterator
 
 from editor.model.Bounds import Bounds
-from editor.model.DrawingObject import DrawingObject, ShapeGroup
+from editor.model.Command import (
+    AddObjectCommand,
+    Command,
+    GroupCommand,
+    MoveObjectsCommand,
+    RemoveObjectsCommand,
+    SetBoundsCommand,
+    UngroupCommand,
+)
+from editor.model.Drawing import Drawing
 from editor.model.DrawingChange import DrawingChange, DrawingChangeListener
+from editor.model.DrawingObject import DrawingObject, ShapeGroup
 
 
 class EditorModel:
-    """Рисунок и операции над его содержимым."""
+    """Фасад рисунка: выполнение команд, история и публикация изменений."""
 
     def __init__(self) -> None:
-        self._objects: list[DrawingObject] = []
+        self._drawing = Drawing()
         self._listeners: list[DrawingChangeListener] = []
+        self._undo_stack: list[Command] = []
+        self._redo_stack: list[Command] = []
+
+    @property
+    def can_undo(self) -> bool:
+        return bool(self._undo_stack)
+
+    @property
+    def can_redo(self) -> bool:
+        return bool(self._redo_stack)
 
     def subscribe(self, listener: DrawingChangeListener) -> None:
         if not any(existing is listener for existing in self._listeners):
@@ -25,93 +45,73 @@ class EditorModel:
         for listener in tuple(self._listeners):
             listener.on_drawing_changed(change)
 
+    def _execute(self, command: Command) -> None:
+        change = command.execute(self._drawing)
+        self._undo_stack.append(command)
+        self._redo_stack.clear()
+        self._publish(change)
+
+    def undo(self) -> None:
+        if not self._undo_stack:
+            return
+        command = self._undo_stack[-1]
+        change = command.undo(self._drawing)
+        self._undo_stack.pop()
+        self._redo_stack.append(command)
+        self._publish(change)
+
+    def redo(self) -> None:
+        if not self._redo_stack:
+            return
+        command = self._redo_stack[-1]
+        change = command.execute(self._drawing)
+        self._redo_stack.pop()
+        self._undo_stack.append(command)
+        self._publish(change)
+
     @property
     def store(self) -> tuple[DrawingObject, ...]:
-        """Снимок содержимого без доступа к изменению контейнера."""
-        return tuple(self._objects)
+        return self._drawing.objects
 
     def __iter__(self) -> Iterator[DrawingObject]:
-        return iter(self._objects)
+        return iter(self._drawing)
 
     def add_object(self, object: DrawingObject) -> None:
-        """Добавляет созданную фигуру в рисунок."""
-        if any(existing is object for existing in self._objects):
-            raise ValueError("Объект уже принадлежит рисунку")
-        
-        self._objects.append(object)
-        self._publish(DrawingChange(added=(object,)))
+        self._execute(AddObjectCommand(object, len(self._drawing)))
+
+    def remove_objects(self, objects: Iterable[DrawingObject]) -> None:
+        indexed = self._drawing.indexed_objects(objects)
+        if indexed:
+            self._execute(RemoveObjectsCommand(indexed))
 
     def move_object(self, object: DrawingObject, dx: float, dy: float) -> None:
-        """Перемещает объект рисунка на заданное смещение."""
-        self._require_object(object)
+        self.move_objects((object,), dx, dy)
 
-        if dx == 0 and dy == 0:
-            return
-        
-        bounds = object.bounds
-        bounds.move(dx, dy)
-        object.set_bounds(bounds)
-        self._publish(DrawingChange(updated=(object,)))
+    def move_objects(
+        self, objects: Iterable[DrawingObject], dx: float, dy: float
+    ) -> None:
+        command = MoveObjectsCommand(self._drawing, objects, dx, dy)
+        if command.before != command.after:
+            self._execute(command)
 
     def set_object_bounds(self, object: DrawingObject, bounds: Bounds) -> None:
-        """Меняет границы объекта, включая геометрию участников группы."""
-        self._require_object(object)
-
-        previous = object.bounds
-        if (previous.first, previous.second) == (bounds.first, bounds.second):
-            return
-        
-        object.set_bounds(bounds)
-        self._publish(DrawingChange(updated=(object,)))
-
-    def _require_object(self, object: DrawingObject) -> None:
-        if not any(existing is object for existing in self._objects):
-            raise ValueError("Объект не принадлежит рисунку")
+        command = SetBoundsCommand(self._drawing, object, bounds)
+        if command.before != command.after:
+            self._execute(command)
 
     def clear(self) -> None:
-        if not self._objects:
-            return
-        
-        removed = tuple(self._objects)
-        self._objects = []
-        self._publish(DrawingChange(removed=removed))
+        self.remove_objects(self.store)
 
     def group(self, objects: Iterable[DrawingObject]) -> ShapeGroup | None:
-        """Заменяет переданные объекты группой и возвращает её."""
-        objects = tuple(objects)
-        if not objects:
+        indexed = self._drawing.indexed_objects(objects)
+        if not indexed:
             return None
-        
-        for index, object in enumerate(objects):
-            self._require_object(object)
-            if any(previous is object for previous in objects[:index]):
-                raise ValueError("Объект передан для группировки несколько раз")
-            
-        group = ShapeGroup(objects)
-        for object in objects:
-            self._objects.remove(object)
-        self._objects.append(group)
-        self._publish(DrawingChange(added=(group,), removed=objects))
-        return group
+        command = GroupCommand(indexed)
+        self._execute(command)
+        return command.group
 
-    def ungroup(
-        self, objects: Iterable[DrawingObject]
-    ) -> tuple[DrawingObject, ...] | None:
-        """Разгруппировывает последнюю группу среди переданных объектов."""
-        objects = tuple(objects)
-        for object in objects:
-            self._require_object(object)
-
-        group: ShapeGroup | None = None
-        for object in objects:
-            if isinstance(object, ShapeGroup):
-                group = object
-        if group is None:
-            return None
-        
-        members = tuple(group)
-        for object in members:
-            self._objects.append(object)
-        self._objects.remove(group)
-        self._publish(DrawingChange(added=members, removed=(group,)))
-        return members
+    def ungroup(self, group: ShapeGroup) -> tuple[DrawingObject, ...]:
+        index = self._drawing.indexed_objects((group,))[0][0]
+        command = UngroupCommand(group, index)
+        self._execute(command)
+        return command.members
