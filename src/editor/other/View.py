@@ -4,13 +4,24 @@ from PyQt5.QtCore import Qt, QPointF, QSize, pyqtSignal
 from PyQt5 import QtCore
 from PyQt5.QtGui import QIcon, QColor
 from PyQt5.QtWidgets import (
-    QAction, QColorDialog, QGraphicsScene, QGraphicsView, QLabel,
-    QMainWindow, QSpinBox, QToolBar, QVBoxLayout, QWidget,
+    QAction,
+    QColorDialog,
+    QGraphicsScene,
+    QGraphicsView,
+    QLabel,
+    QMainWindow,
+    QSpinBox,
+    QToolBar,
+    QVBoxLayout,
+    QWidget,
 )
-from EditorController import EditorController
-from EditorModel import EditorModel
-from Selection import SelectionFactory
-from Painter import Painter
+from editor.other.EditorController import EditorController
+from editor.model.EditorModel import EditorModel
+from editor.other.Selection import SelectionFactory, SelectionStore
+from editor.other.Painter import Painter
+from editor.other.DrawingRenderer import DrawingRenderer
+from editor.model.Point import Point
+
 
 class GraphicsScene(QGraphicsScene):
     clicked = pyqtSignal(QPointF)
@@ -55,12 +66,13 @@ class View(QMainWindow):
     """
     Класс представление редактора
     """
+
     def __init__(self):
         super().__init__()
 
         # Определение размеров и title окна GraphObject
         self.resize(520, 550)
-        self.setWindowTitle('GraphicsEditor')
+        self.setWindowTitle("GraphicsEditor")
         # Виджет для отображение GraphicsScene()
         self.grview = QGraphicsView()
         self.grview.scale(1, -1)
@@ -83,8 +95,15 @@ class View(QMainWindow):
         # Подключаем основу и контур
         self.pen_color = "#000000"
         self.value_width = 1
-        #Инициализация контроллера
-        self.controller = EditorController(EditorModel(SelectionFactory(), Painter(self.scene)))
+        # Инициализация контроллера
+        model = EditorModel()
+        selection_store = SelectionStore()
+        drawing_scene = DrawingRenderer(model, Painter(self.scene), selection_store)
+        model.subscribe(drawing_scene)
+        self.controller = EditorController(
+            model, drawing_scene, selection_store, SelectionFactory(model)
+        )
+        drawing_scene.repaint()
 
         # Подключаем методы по нажатию на action
         self.scene.clicked.connect(self.point1)
@@ -105,6 +124,10 @@ class View(QMainWindow):
 
         self.show()
 
+    def closeEvent(self, event):
+        self.controller.model.unsubscribe(self.controller.scene)
+        super().closeEvent(event)
+
     def set_actions(self):
         icons = Path(__file__).resolve().parent / "images"
         # Тул бар
@@ -112,39 +135,41 @@ class View(QMainWindow):
         self.figure_toolbar.setIconSize(QSize(14, 14))
         self.addToolBar(self.figure_toolbar)
         # кнопка line
-        self.line_action = QAction(QIcon(str(icons / "line.png")), 'line', self)
+        self.line_action = QAction(QIcon(str(icons / "line.png")), "line", self)
         self.line_action.setStatusTip("line")
         self.figure_toolbar.addAction(self.line_action)
         # кнопка rectangle
-        self.rect_action = QAction(QIcon(str(icons / "rect.png")), 'rectangle', self)
+        self.rect_action = QAction(QIcon(str(icons / "rect.png")), "rectangle", self)
         self.rect_action.setStatusTip("rect")
         self.figure_toolbar.addAction(self.rect_action)
         # кнопка круг
-        self.circle_action = QAction(QIcon(str(icons / "circle.ico")), 'circle', self)
+        self.circle_action = QAction(QIcon(str(icons / "circle.ico")), "circle", self)
         self.circle_action.setStatusTip("circle")
         self.figure_toolbar.addAction(self.circle_action)
         # кнопка select
-        self.select_action = QAction(QIcon(str(icons / "select.ico")), 'select', self)
+        self.select_action = QAction(QIcon(str(icons / "select.ico")), "select", self)
         self.select_action.setStatusTip("select")
         self.figure_toolbar.addAction(self.select_action)
-        #group
-        self.group_action = QAction(QIcon(str(icons / "group.ico")), 'group', self)
+        # group
+        self.group_action = QAction(QIcon(str(icons / "group.ico")), "group", self)
         self.group_action.setStatusTip("group")
         self.figure_toolbar.addAction(self.group_action)
-        #ungroup
-        self.ungroup_action = QAction(QIcon(str(icons / "ungroup.ico")), 'ungroup', self)
+        # ungroup
+        self.ungroup_action = QAction(
+            QIcon(str(icons / "ungroup.ico")), "ungroup", self
+        )
         self.ungroup_action.setStatusTip("ungroup")
         self.figure_toolbar.addAction(self.ungroup_action)
         # кнопка очистки
-        self.trash_action = QAction(QIcon(str(icons / "trash.png")), 'trash', self)
+        self.trash_action = QAction(QIcon(str(icons / "trash.png")), "trash", self)
         self.trash_action.setStatusTip("trash")
         self.figure_toolbar.addAction(self.trash_action)
         # кнопка выбора цвета
-        self.color_selection = QAction('Сменить цвет \nфигуры', self)
+        self.color_selection = QAction("Сменить цвет \nфигуры", self)
         self.color_selection.setStatusTip("color")
         self.figure_toolbar.addAction(self.color_selection)
         # кнопка выбора цвета
-        self.circuit_selection = QAction('Сменить цвет \nконтура', self)
+        self.circuit_selection = QAction("Сменить цвет \nконтура", self)
         self.circuit_selection.setStatusTip("color")
         self.figure_toolbar.addAction(self.circuit_selection)
         self.label = QLabel(self)
@@ -154,7 +179,6 @@ class View(QMainWindow):
         # спин-бокс
         self.spin_box = QSpinBox(self)
         self.figure_toolbar.addWidget(self.spin_box)
-
 
     def clear(self):
         """
@@ -168,7 +192,7 @@ class View(QMainWindow):
         """
         brush_color = QColorDialog.getColor()
         if brush_color.isValid():
-            self.controller.set_brush_prop(brush_color.name(QColor.HexArgb))
+            self.controller.set_brush_style(brush_color.name(QColor.HexArgb))
 
     def open_color_brush(self):
         """
@@ -177,14 +201,14 @@ class View(QMainWindow):
         color = QColorDialog.getColor()
         if color.isValid():
             self.pen_color = color.name(QColor.HexArgb)
-            self.controller.set_pen_props(self.pen_color, self.value_width)
+            self.controller.set_pen_style(self.pen_color, self.value_width)
 
     def spinbox_changed(self, value):
         """
         Смена толщины ручки
         """
         self.value_width = value
-        self.controller.set_pen_props(self.pen_color, self.value_width)
+        self.controller.set_pen_style(self.pen_color, self.value_width)
 
     def click_line(self):
         """
@@ -219,24 +243,18 @@ class View(QMainWindow):
         Получение координат
         при нажатии мышки
         """
-        self.x1 = p.x()
-        self.y1 = p.y()
-        self.controller.mouse_clicked(self.x1, self.y1)
+        self.controller.mouse_clicked(Point(p.x(), p.y()))
 
     def point2(self, p):
         """
         Получение координат
         при разжатии мышки
         """
-        self.x2 = p.x()
-        self.y2 = p.y()
-        self.controller.mouse_realised(self.x2, self.y2)
+        self.controller.mouse_realised(Point(p.x(), p.y()))
 
     def point3(self, p):
 
-        self.x3 = p.x()
-        self.y3 = p.y()
-        self.controller.mouse_move(self.x3, self.y3)
+        self.controller.mouse_move(Point(p.x(), p.y()))
 
     def keyPressEvent(self, e):
         """

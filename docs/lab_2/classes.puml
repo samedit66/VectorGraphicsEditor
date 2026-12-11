@@ -1,0 +1,332 @@
+@startuml
+top to bottom direction
+title Графический редактор — архитектура лабораторной №2
+skinparam packageStyle folder
+skinparam shadowing false
+skinparam nodesep 30
+skinparam ranksep 30
+skinparam defaultFontSize 11
+skinparam ArrowFontSize 10
+skinparam classAttributeIconSize 0
+hide empty members
+
+' Toggle secondary dependencies on value types and concrete shape creation.
+!$showTechnicalLinks = %false()
+
+package "Другое" as Other {
+    class View {
+        + scene: GraphicsScene
+        + controller: EditorController
+        + closeEvent(event)
+    }
+
+    class GraphicsScene <<Qt>> {
+        + clicked
+        + released
+        + move
+    }
+
+    class EditorController {
+        + model: EditorModel
+        + scene: DrawingRenderer
+        + selection_store: SelectionStore
+        + selection_factory: SelectionFactory
+        + object_factory: ShapeFactory
+        + active_state: ActiveStateContainer
+        + create_object(point)
+        + try_select(point)
+        + try_grab(point)
+        + try_drag_to(point)
+        + group()
+        + ungroup()
+        + clear()
+    }
+
+    class ShapeFactory {
+        + object_type
+        + pen_color
+        + pen_width
+        + brush_color
+        + create_object(point)
+    }
+
+    class DrawingRenderer {
+        + store: EditorModel
+        + painter: Painter
+        + selection_store: SelectionStore
+        + on_drawing_changed(change)
+        + repaint()
+        + repaint_selection()
+    }
+
+    class Painter <<Qt>> {
+        + scene: GraphicsScene
+        - _selection_items: list
+        + draw(graf)
+        + clear()
+        + clear_selection()
+        + bounds_selection(...)
+        + line_selection(...)
+    }
+
+    class SelectionStore {
+        + __iter__()
+        + selected_objects()
+        + add(selection)
+        + clear_selection()
+        + retain_objects(objects)
+        + try_grab(point)
+        + try_drag_to(point)
+    }
+
+    class Selection {
+        + graf: DrawingObject
+        + grab_point: Point
+        + model: EditorModel
+        + draw(painter)
+        + try_grab(point)
+        + try_drag_to(point)
+    }
+
+    class FramedObjSelection {
+        + change_selection()
+        + try_grab_marker(point)
+        + try_drag_to(point)
+    }
+
+    class LineSelection {
+        + change_selection()
+        + try_grab_marker(point)
+    }
+
+    class SelectionFactory {
+        + model: EditorModel
+        + create(graf)
+    }
+
+    class ActiveStateContainer {
+        + editor: EditorController
+        + state: State
+        + change_state(new_state)
+    }
+
+    class State {
+        + editor: EditorController
+        + active_state: ActiveStateContainer
+        + ctrl_state: bool
+        + mouse_clicked(point)
+        + mouse_realised(point)
+        + mouse_move(point)
+    }
+
+    class EmptyState
+    class ObjectCreateState
+    class SingleSelState
+    class MultiSelState
+    class DragState
+
+    View -[norank]-> GraphicsScene
+    View -[norank]-> EditorController
+
+    EditorController -[norank]-> ShapeFactory
+    EditorController -[norank]-> SelectionFactory
+    EditorController -[norank]-> SelectionStore
+    EditorController -[norank]-> DrawingRenderer : обновляет маркеры
+    EditorController -[norank]-> ActiveStateContainer
+
+    DrawingRenderer -[norank]-> Painter
+    DrawingRenderer -[norank]-> SelectionStore
+    Painter -[norank]-> GraphicsScene : рисует через Qt
+
+    SelectionStore o-[norank]- Selection
+    Selection <|-[norank]- FramedObjSelection
+    FramedObjSelection <|-[norank]- LineSelection
+    Selection -[dashed,norank]-> Painter : рисует маркеры
+    SelectionFactory -[dashed,norank]-> FramedObjSelection : создаёт
+    SelectionFactory -[dashed,norank]-> LineSelection : создаёт
+
+    ActiveStateContainer -[norank]-> State
+    State -[norank]-> EditorController : действия редактора
+    State <|-[norank]- EmptyState
+    State <|-[norank]- ObjectCreateState
+    State <|-[norank]- SingleSelState
+    State <|-[norank]- MultiSelState
+    State <|-[norank]- DragState
+}
+
+package "Модель" as Model {
+    class EditorModel {
+        - _objects: list
+        - _listeners: list
+        + store: tuple
+        + __iter__()
+        + add_object(object)
+        + move_object(object, dx, dy)
+        + set_object_bounds(object, bounds)
+        + group(objects)
+        + ungroup(objects)
+        + clear()
+        + subscribe(listener)
+        + unsubscribe(listener)
+        - _publish(change)
+    }
+
+    abstract class DrawingObject {
+        - _bounds: Bounds
+        + bounds: Bounds
+        {abstract} + set_bounds(bounds)
+        {abstract} + in_body(point)
+    }
+
+    abstract class Shape {
+        - _style: ShapeStyle
+        + style: ShapeStyle
+        + set_bounds(bounds)
+    }
+
+    class ShapeGroup {
+        - _members: tuple
+        + __iter__()
+        + set_bounds(bounds)
+        + in_body(point)
+    }
+
+    class Line {
+        + in_body(point)
+    }
+
+    class Rectangle {
+        + in_body(point)
+    }
+
+    class Ellipse {
+        + in_body(point)
+    }
+
+    class Point <<frozen, slots dataclass>> {
+        + x: float
+        + y: float
+        + translated(dx, dy): Point
+    }
+
+    class Bounds {
+        + first: Point
+        + second: Point
+        + Bounds(first, second)
+        + move(dx, dy)
+        {static} + enclosing(bounds): Bounds
+    }
+
+    class ShapeStyle {
+        + pen_color
+        + pen_width
+        + brush_color
+    }
+
+    class DrawingChange <<frozen dataclass>> {
+        + added: tuple
+        + removed: tuple
+        + updated: tuple
+    }
+
+    abstract class DrawingChangeListener {
+        {abstract} + on_drawing_changed(change)
+    }
+
+    EditorModel "1" o-[norank]- "0..*" DrawingObject
+    DrawingObject "1" *-[norank]- "1" Bounds
+
+    DrawingObject <|-[norank]- Shape
+    DrawingObject <|-[norank]- ShapeGroup
+    Shape <|-[norank]- Line
+    Shape <|-[norank]- Rectangle
+    Shape <|-[norank]- Ellipse
+
+    Shape "1" *-[norank]- "1" ShapeStyle
+    ShapeGroup "1" o-[norank]- "1..*" DrawingObject : участники
+    ShapeGroup -[dashed,norank]-> Bounds : относительные границы
+
+    EditorModel o-[norank]- DrawingChangeListener : подписчики
+    EditorModel -[dashed,norank]-> DrawingChange : публикует
+    DrawingChange -[norank]-> DrawingObject : ссылки на объекты
+    DrawingChangeListener -[dashed,norank]-> DrawingChange
+note bottom of DrawingChange
+  Кортежи неизменяемы.
+  Объекты внутри передаются по ссылке.
+end note
+
+note bottom of DrawingObject
+  bounds возвращает копию границ.
+  set_bounds — публичный контракт.
+end note
+
+
+}
+
+
+Bounds -[norank]-> Point : first, second
+
+' Связи между Моделью и Другим
+View -[dashed,norank]-> DrawingRenderer : подключает подписку
+
+EditorController -[norank]-> EditorModel : операции рисунка
+DrawingRenderer -[norank]-> EditorModel : читает рисунок
+DrawingRenderer -[norank]-|> DrawingChangeListener
+
+
+Selection -[norank]-> DrawingObject : выбранный объект
+Selection -[norank]-> EditorModel : изменяет через модель
+
+!if $showTechnicalLinks
+DrawingObject -[dashed,norank]-> Point : геометрия и попадание
+Selection -[norank]-> Point : позиция захвата
+ShapeFactory -[dashed,norank]-> Point : позиция создания
+EditorController -[dashed,norank]-> Point : позиция указателя
+State -[dashed,norank]-> Point
+View -[dashed,norank]-> Point : преобразует QPointF
+View -[dashed,norank]-> EditorModel : создаёт и связывает
+ShapeFactory -[dashed,norank]-> Line : создаёт
+ShapeFactory -[dashed,norank]-> Rectangle : создаёт
+ShapeFactory -[dashed,norank]-> Ellipse : создаёт
+ShapeFactory -[dashed,norank]-> Bounds
+ShapeFactory -[dashed,norank]-> ShapeStyle
+Painter -[dashed,norank]-> DrawingObject : читает геометрию
+SelectionFactory -[norank]-> EditorModel
+!endif
+
+' Layout constraints only: no additional architectural dependencies.
+Other -[hidden]down-> Model
+LineSelection -[hidden]down-> EditorModel
+ObjectCreateState -[hidden]down-> EditorModel
+
+DrawingRenderer -[hidden]down-> Painter
+Painter -[hidden]right-> View
+Painter -[hidden]down-> GraphicsScene
+GraphicsScene -[hidden]down-> EditorController
+EditorController -[hidden]down-> SelectionStore
+SelectionStore -[hidden]right-> ActiveStateContainer
+ActiveStateContainer -[hidden]right-> ShapeFactory
+SelectionStore -[hidden]down-> SelectionFactory
+SelectionFactory -[hidden]right-> Selection
+Selection -[hidden]down-> FramedObjSelection
+FramedObjSelection -[hidden]down-> LineSelection
+ActiveStateContainer -[hidden]down-> State
+State -[hidden]down-> SingleSelState
+SingleSelState -[hidden]right-> MultiSelState
+MultiSelState -[hidden]right-> DragState
+DragState -[hidden]right-> EmptyState
+EmptyState -[hidden]right-> ObjectCreateState
+
+EditorModel -[hidden]down-> DrawingChange
+DrawingChange -[hidden]right-> DrawingChangeListener
+DrawingChange -[hidden]down-> DrawingObject
+DrawingObject -[hidden]down-> Shape
+Shape -[hidden]right-> ShapeGroup
+ShapeGroup -[hidden]right-> Bounds
+Shape -[hidden]down-> Rectangle
+Rectangle -[hidden]right-> Line
+Line -[hidden]right-> Ellipse
+Ellipse -[hidden]right-> ShapeStyle
+Line -[hidden]down-> Point
+
+@enduml

@@ -1,0 +1,35 @@
+[tools]
+python = "3.14.4"
+uv = "0.12.24"
+java = "temurin-17.0.20+8"
+"conda:graphviz" = { version = "12.2.1", postinstall = "dot -c" }
+
+[tools."http:plantuml"]
+version = "1.2026.10"
+url = "https://github.com/plantuml/plantuml/releases/download/v1.2026.10/plantuml.jar"
+bin = "plantuml.jar"
+
+[tasks.setup]
+description = "Установить Python-зависимости проекта"
+run = "uv sync --locked"
+
+[tasks.start]
+description = "Запустить редактор"
+depends = ["setup"]
+run = "uv run --no-sync editor"
+
+[tasks.render]
+description = "Отрендерить PlantUML-диаграммы в SVG и PNG"
+run = '''
+set -eu
+for format in svg png; do
+  java -Djava.awt.headless=true \
+    -jar "{{ tools['http:plantuml'].path }}/plantuml.jar" \
+    -charset UTF-8 -graphvizdot "$(command -v dot)" \
+    -t"$format" "docs/**.puml"
+done
+'''
+
+[tasks.default]
+description = "Подготовить окружение и отрендерить диаграммы"
+depends = ["setup", "render"]
